@@ -61,9 +61,9 @@
   "palette": {"paper": "纸的颜色", "ink": "墨的颜色", "deep": "一个深色", "light": "亮部", "accent": "点睛色"},
   "layout": {"type": "strips", "at": [0.36, 0.62]},
   "fields": [
-    {"surface": "static", "color": "ink"},
-    {"surface": "fog", "edge": "flush"},
-    {"surface": "grid", "ground": "paper", "edge": {"type": "torn"}}
+    {"surface": "第一块用什么（真实素材或下表里的一种表面）", "color": "ink"},
+    {"surface": "第二块用什么", "edge": "flush"},
+    {"surface": "第三块用什么", "ground": "paper", "edge": {"type": "torn"}}
   ],
   "forms": [
     {"shape": "wave", "y": 0.52, "amp": 0.15, "length": 0.44,
