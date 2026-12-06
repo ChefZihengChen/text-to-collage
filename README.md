@@ -73,7 +73,7 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 | 位置 | 是什么 |
 |---|---|
 | `collage/make.py` | 快流程：三张工单（读和选构图、看素材做一张、退后看），出一张图 |
-| `collage/skeletons/` | 构图库：每个骨架一个文件（它说的关系、各位置的角色、草图）。加一个文件就多一个骨架，`python3 -m collage.make skeletons` 重新生成 `docs/COMPOSITIONS.md` |
+| `collage/skeletons/` | 构图库：每个原型一个文件，只有文字（它说的关系、要认得出的角色、见过的摆法）。仓库里不放任何一个原型的设计稿（Agent 拿得到就会照着填）：只放画好的示意图（`docs/compositions.jpg`，给人看）和 `lines.npz`（每张示意的线条位置，程序用来拦住照搬）。自己加原型时，示意图的设计稿放在仓库外，用 `python3 -m collage.make skeletons --sketches <文件夹>` 重新生成这两样。加一个文件就多一个骨架，`python3 -m collage.make skeletons` 重新生成 `docs/COMPOSITIONS.md` |
 | `collage/abstract/` | 画图：表面（`surfaces.py`）、合成（`compose.py`）、清晰度检查（`quality.py`） |
 | `collage/tickets/` | 程序交给 Agent 的工单 |
 | `docs/ABSTRACT.md` | 设计语言：怎么想、设计怎么写 |

@@ -16,20 +16,25 @@ The Agent decides everything about the picture; the program searches, draws, che
 """
 import base64, datetime as dt, html, io, json, pathlib, re, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 from .abstract import compose as C, quality as Q, surfaces as S
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"
 TICKETS = pathlib.Path(__file__).resolve().parent / "tickets"
-SKEL = pathlib.Path(__file__).resolve().parent / "skeletons"
+SKEL = pathlib.Path(__file__).resolve().parent / "skeletons"      # what the Agent reads of each prototype: words only
+LINES = SKEL / "lines.npz"    # per prototype, where the lines of its drawn example are (see structure()); no design is shipped
+SKETCHES = WORK / "sketches"  # the drawn examples themselves: kept out of the repository, so no Agent can copy one
 ACTIVE = WORK / ".active_make"
 LIMIT_MIN = 8                 # one picture should take no longer than this
 PREVIEW = 1000
 MAX_FIX = 3                   # tries at one step before the run stops and says why
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
+BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper gets a reminder (not a stop)
+LIKE = 0.8                    # two layouts whose lines overlap this much are the same arrangement (see alike())
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
 SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "group", "trail")
@@ -73,6 +78,15 @@ class Run:
 def skeletons():
     """the composition library: {id: skeleton}. One file per skeleton; adding a file adds a skeleton."""
     return {x["id"]: x for x in (json.loads(f.read_text()) for f in sorted(SKEL.glob("k*.json")))}
+
+
+def lines_of(sid):
+    """where the lines of a prototype's drawn example are (an array), or None. The example itself is not shipped:
+    an Agent that could open it would fill it in."""
+    if not LINES.exists():
+        return None
+    with np.load(LINES) as z:
+        return z[sid].astype(np.float32) if sid in z.files else None
 
 
 def ticket(name, **vars):
@@ -194,36 +208,66 @@ def check_rendered(d, info, img):
         m = forms[0]
         if not (m["bleeds"] or max(m["span"]) >= 0.4):
             R.append(f"{did}：没有真实素材，第一个形也只占画面宽 {m['span'][0]}、高 {m['span'][1]}。缩成手机上一小块时，看看还认不认得出东西")
+    share = lambda name: sum(s for f, s in zip(d["fields"], info.get("field_share") or []) if f.get("surface") == name)
+    if share("paper") > BLANK_MAX:
+        R.append(f"{did}：空着的纸占了画面的 {round(share('paper') * 100)}%。大片留白容易像没做完；除非原文讲的就是空，"
+                 "看看这里能不能交给一样真实素材，或让已有的那块更大")
+    if share("grid") > GRID_MAX:
+        R.append(f"{did}：方格纸占了画面的 {round(share('grid') * 100)}%。方格纸是最顺手的一种底，用多了每张图都像同一套；"
+                 "看看这一块换成真实素材或别的质地是不是更贴原文")
     for p in Q.check(img, info, final=False):
         P.append(f"{did}：{p}")
     return P, R
 
 
-def _geom(d):
-    """every position a design fixes, as one list of numbers."""
-    out = list((d.get("layout") or {}).get("at") or [])
-    for f in d.get("fields") or []:
-        out += list(f.get("box") or []) + [v for p in f.get("points") or [] for v in p]
+_GREYS = ("#F2F2F2", "#9A9A9A", "#D0D0D0", "#6E6E6E", "#B6B6B6", "#868686")
+
+
+def structure(d, n=240):
+    """where the lines of a design are, whatever it is made of: every sheet drawn as a flat grey, every form as an
+    outline, then the edges, blurred by 3% of the picture."""
+    flat = {"layout": d.get("layout") or {"type": "full"}, "forms": [], "fields": [
+        {**{k: v for k, v in f.items() if k in ("box", "rotate", "shape", "points", "name")},
+         "surface": "card", "color": _GREYS[i % len(_GREYS)], "edge": "flush"} for i, f in enumerate(d.get("fields") or [])]}
     for fm in d.get("forms") or []:
-        for k in ("at", "from", "to", "tip", "box"):
-            if isinstance(fm.get(k), list):
-                out += [v for x in fm[k] for v in (x if isinstance(x, list) else [x])]
-            elif isinstance(fm.get(k), dict):
-                out += list(fm[k].get("box") or [])
-        out += [v for p in fm.get("points") or [] for v in p]
-    out += list((d.get("accent") or {}).get("at") or [])
-    return [float(x) for x in out if isinstance(x, (int, float))]
+        flat["forms"].append({**{k: v for k, v in fm.items() if k not in ("states", "state")},
+                              "state": {"style": "outline", "color": "#000000", "width": 14}})
+    if d.get("accent"):
+        flat["accent"] = {**d["accent"], "color": "#000000"}
+    a = np.asarray(C.render(flat, (n, n)).convert("L").filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+    e = (np.abs(np.diff(a, axis=0, prepend=a[:1])) + np.abs(np.diff(a, axis=1, prepend=a[:, :1]))) > 0.03
+    return np.asarray(Image.fromarray((e * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(n * 0.03)), np.float32)
 
 
-def same_as_sketch(d, sk):
-    """a skeleton is a prototype: roles, not positions. True when the design repeats the sketch's own positions
-    (same number of them, none moved by more than 4% of the picture)."""
-    a, b = _geom(d), _geom(sk["sketch"])
-    return bool(a) and len(a) == len(b) and max(abs(x - y) for x, y in zip(a, b)) < 0.04
+def alike(a, b):
+    """0–1: how much the lines of two layouts overlap. Measured on earlier runs: four pictures that had all followed
+    one recipe scored 0.83–0.95 with each other; pictures from different prototypes 0.36 on average."""
+    return float((a * b).sum() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
 
 
-COPIED = ("分块和形的位置和构图库里的示意图几乎一样。骨架是原型，不是成品的构图：它只定每个位置的角色。"
-          "看着你挑的素材重新定：分界切在素材的哪条线上、形从哪里走到哪里、各块多大，让这张图有它自己的摆法")
+def too_alike(run, d, sid):
+    """a prototype is not a template. A problem (text) when this design's arrangement repeats the prototype's drawn
+    example, or an earlier picture made from the same prototype on this machine; else None."""
+    try:
+        s = structure(d)
+    except Exception:
+        return None                                      # a design that cannot be drawn is reported by the other checks
+    ex = lines_of(sid)
+    if ex is not None and alike(s, ex) >= LIKE:
+        return ("这张图的摆法和这个原型现成的一张示意图几乎一样。原型不是填空的模版：位置、大小、数量都不在原型里。"
+                "回到你挑的素材：分界切在素材的哪条线上、形从哪里走到哪里、各块多大，跟着它们重新定")
+    earlier = sorted(WORK.glob("*/out/design.json"), key=lambda f: f.stat().st_mtime, reverse=True)[:12]
+    for f in earlier:
+        if f.parent.parent == run.dir:
+            continue
+        try:
+            o = json.loads(f.read_text())
+            if (o.get("skeleton") or {}).get("id") == sid and alike(s, structure(o["design"])) >= LIKE:
+                return (f"这张图的摆法和之前用同一个原型做的一张（{f.parent.parent.name}）几乎一样，只是换了素材。"
+                        "同一个原型，两段文字不该做成同一张图。回到这一次的素材，跟着它里面的线、方向和明暗重新定各块的位置和大小")
+        except Exception:
+            continue
+    return None
 
 
 # ---------- real materials ----------
@@ -448,7 +492,7 @@ img{{max-width:100%;display:block;border-radius:4px}}table{{border-collapse:coll
 <tr><td>这张图的素材</td><td>{e(mixline)}</td></tr>
 <tr><td>画法</td><td>{e(d.get('idea',''))}</td></tr>
 <tr><td>退后看</td><td>{e(lookline)}；改了 {nrev} 次</td></tr></table>
-<div class="sk"><figure><img src="skeleton.jpg"><figcaption>构图库里的骨架示意（斜纹灰 = 可以放真实素材的位置）</figcaption></figure>{first}</div>
+<div class="sk"><figure><img src="skeleton.jpg"><figcaption>这个原型画出来的一张示意（给人看的，Agent 拿不到；斜纹灰 = 真实素材）</figcaption></figure>{first}</div>
 <h2>量得出来的检查</h2>
 <table><tr><td>用时</td><td class="{'ok' if mins <= LIMIT_MIN else 'no'}">{mins} 分钟（上限 {LIMIT_MIN} 分钟）</td></tr>
 <tr><td>主图像素</td><td class="ok">{rep['square_1x1']['size'][0]}×{rep['square_1x1']['size'][1]}</td></tr>
@@ -565,8 +609,8 @@ def step_compose(run):
     d["id"] = "设计"
     have = searched(run)
     P, R = check_design(d, card, have)
-    if not P and same_as_sketch(d, lib[sk["id"]]):
-        P.append(COPIED)
+    if not P and too_alike(run, d, sk["id"]):
+        P.append(too_alike(run, d, sk["id"]))
     if not P:
         P += fetch_picks(run, [d])
     if not P:
@@ -616,8 +660,8 @@ def step_look(run):
         new.setdefault("idea", d.get("idea", ""))
         p, r = check_design(new, card, have)
         sid = (run.state.get("skeleton") or {}).get("id")
-        if not p and sid in skeletons() and same_as_sketch(new, skeletons()[sid]):
-            p.append(COPIED)
+        if not p and sid in skeletons() and too_alike(run, new, sid):
+            p.append(too_alike(run, new, sid))
         if not p:
             p += fetch_picks(run, [new])
         if not p:
@@ -658,8 +702,11 @@ def step_look(run):
     (out / "CREDITS.md").write_text(credits_md(cr))
     sk = run.state.get("skeleton") or {}
     (out / "design.json").write_text(json.dumps({"card": card, "skeleton": sk, "design": clean(d)}, ensure_ascii=False, indent=1))
-    if sk.get("id") in skeletons():
-        draw(skeletons()[sk["id"]]["sketch"], (440, 440), None).save(out / "skeleton.jpg", quality=88)
+    ex, like = lines_of(sk.get("id")), None
+    if ex is not None:
+        like = round(alike(structure(d), ex), 2)
+    if (ROOT / "docs" / "compositions" / f"{sk.get('id')}.jpg").exists():
+        shutil.copy(ROOT / "docs" / "compositions" / f"{sk['id']}.jpg", out / "skeleton.jpg")
     if run.state.get("revised") and (run.dir / "preview_v0.jpg").exists():
         Image.open(run.dir / "preview_v0.jpg").resize((440, 440), Image.LANCZOS).save(out / "first.jpg", quality=88)
     run.state["step"] = "done"
@@ -667,7 +714,7 @@ def step_look(run):
     run.log("done")
     run.save()
     report_html(run, d, card, rep, cr, (run.dir / "text.md").read_text())
-    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "skeleton": sk.get("id"), "skeleton_changed": bool(sk.get("changed")),
+    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "skeleton": sk.get("id"), "skeleton_changed": bool(sk.get("changed")), "alike_sketch": like,
                                                   "revised": run.state.get("revised", 0), "mix": mix_of(d), "real_pieces": real_count(d), **rep}, ensure_ascii=False, indent=1))
     _deactivate(run)
     mins = run.minutes()
@@ -779,34 +826,39 @@ def cmd_demo(argv):
 def cmd_skeletons(argv):
     """rebuild what the Agent reads of the composition library from collage/skeletons/*.json."""
     lib = skeletons()
-    cell, pad, top, cols = 440, 14, 34, 4
-    rows_n = -(-len(lib) // cols)
-    sh = Image.new("RGB", (cols * (cell + pad) + pad, rows_n * (cell + top + pad) + pad), "#FFFFFF")
-    dr = ImageDraw.Draw(sh)
-    for k, (sid, sk) in enumerate(lib.items()):
-        x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
-        dr.text((x + 2, y + 4), sid, fill="black", font=_font(22))
-        sh.paste(draw(sk["sketch"], (cell, cell), None), (x, y + top))
-        for lab, (lx, ly) in (sk.get("labels") or {}).items():
-            cx, cy = x + lx * cell, y + top + ly * cell
-            dr.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill="white", outline="black")
-            dr.text((cx - 6, cy - 11), lab, fill="black", font=_font(18))
-    sh.save(ROOT / "docs" / "compositions.jpg", quality=88)
+    src = pathlib.Path(argv[argv.index("--sketches") + 1]) if "--sketches" in argv else SKETCHES
+    drawn = {sid: json.loads((src / f"{sid}.json").read_text()) for sid in lib if (src / f"{sid}.json").exists()}
+    if drawn:                                            # the pictures for people and the lines for the check; the designs stay where they are
+        cell, pad, top, cols = 440, 14, 34, 4
+        rows_n = -(-len(drawn) // cols)
+        sh = Image.new("RGB", (cols * (cell + pad) + pad, rows_n * (cell + top + pad) + pad), "#FFFFFF")
+        dr = ImageDraw.Draw(sh)
+        (ROOT / "docs" / "compositions").mkdir(exist_ok=True)
+        for k, (sid, ex) in enumerate(drawn.items()):
+            x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
+            dr.text((x + 2, y + 4), sid, fill="black", font=_font(22))
+            im = draw(ex["sketch"], (cell, cell), None)
+            im.save(ROOT / "docs" / "compositions" / f"{sid}.jpg", quality=88)
+            sh.paste(im, (x, y + top))
+        sh.save(ROOT / "docs" / "compositions.jpg", quality=88)
+        np.savez_compressed(LINES, **{sid: structure(ex["sketch"]).astype(np.uint8) for sid, ex in drawn.items()})
     L = ["# 构图库", "",
          "一张图先从这里选一个大概的构图，再去找素材。这里的每一个都是**原型**：一个出发点，不是成品的构图。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/*.json` 生成；加一个原型就是加一个文件。", "",
          "## 怎么用", "",
          "- **按关系选，不按样子选。** 先问：这段文字最要紧的那一点，是什么和什么的关系？一件事在变、从很多里出一个、指出一点、一股力、表面下还有一层……再找说这种关系的原型。同一段文字常有两三个说得通，挑和它的语气最合的。",
-         "- **原型只定角色。** 每个原型写的是画面里要有哪几个角色、它们靠什么连成一件事。怎么摆不在原型里：每个原型下面列了几种见过的摆法，都只是例子，互相差得很远，就是为了说明同一个原型可以长成很不一样的图。这张图自己的摆法，等看完素材，跟着素材里已经有的线、方向和明暗定。",
+         "- **原型不是填空的模版。** 每个原型只写画面里要认得出哪几个角色、它们靠什么连成一件事。位置、大小、数量、方向都不在原型里。不要把角色当成格子、一格填一张图：一张素材可以自己担两个角色，一个角色也可以由几样东西一起担。",
+         "- **摆法从素材来。** 每个原型下面列了见过的摆法，是从几张现成的图上记下来的，只是例子。这张图自己的摆法，等看完素材，跟着素材里已经有的线、方向和明暗定：先看这几样东西自己想怎么放，再回来问，原文那个关系在这种放法里靠什么认得出来。",
          "- **成品里认得出的应该是那个关系，不是某一种摆法。** 同一个原型，两段文字做出来不该像同一张图。",
          "- **拿得松一点。** 找回来的素材明显更适合另一个原型，可以换一次，写明看到了什么。",
          "- **都不完全贴切**，挑最近的一个，照实写哪里不贴切。", "",
          "| 编号 | 原型 | 它说的关系 |", "|---|---|---|"]
     L += [f"| `{sid}` | {sk['name']} | {sk['says']} |" for sid, sk in lib.items()]
     for sid, sk in lib.items():
-        L += ["", f"## {sid}　{sk['name']}", "", sk["says"], "", "角色：", ""] + [f"- {x}" for x in sk["roles"]] + [f"- {sk['accent']}", "",
-              "见过的几种摆法（只是例子）：", ""] + [f"- {x}" for x in sk["ways"]] + ["", f"要小心的：{sk['care']}", "", f"写法：{sk['how']}"]
+        L += ["", f"## {sid}　{sk['name']}", "", sk["says"], "", "角色（只写要有什么，不写在哪、多大、几个）：", ""] + [f"- {x}" for x in sk["roles"]] + [f"- {sk['accent']}", "",
+              *((["见过的摆法（从几张现成的图上记下来的，只是例子）：", ""] + [f"- {x}" for x in sk["ways"]]) if len(sk["ways"]) > 1 else
+                ["见过的摆法：只见过一张图，这里不写它是怎么摆的，免得照着它摆。这张图的摆法全部跟着你的素材定。"]), "", f"要小心的：{sk['care']}"]
     (ROOT / "docs" / "COMPOSITIONS.md").write_text("\n".join(L) + "\n")
-    print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md、docs/compositions.jpg")
+    print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md" + (f"；{len(drawn)} 张示意：docs/compositions.jpg、docs/compositions/、{LINES.name}" if drawn else "（没有示意图的原稿，图没有重画）"))
     return 0
 
 

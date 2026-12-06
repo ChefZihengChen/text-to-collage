@@ -1,6 +1,6 @@
 """Run the tool once the way a real user would, in a clean place (spec ⑤, D-060).
 
-  python3 tools/clean_run.py <text file> --id <name> [--model claude-opus-5-5] [--effort high] [--timeout 90]
+  python3 tools/clean_run.py <text file> --id <name> [--model claude-opus-5-5] [--effort high] [--timeout 90] [--say "one more sentence"]
 
 Copies the tool (no work/, no project memory, no workspace notes) into an empty temp folder, and runs plain `claude -p` with the fixed start prompt (prompts/start_v2.md) on the
 user's subscription. Permissions are scoped (edits, the collage commands, reading, sub-Agents), never bypassed.
@@ -59,8 +59,10 @@ def main(argv):
         else:
             shutil.copy(src, tmp / rel)
     tpl = (ROOT / "prompts" / "start_v2.md").read_text()
-    prompt = tpl.split("-->", 1)[1].strip().replace("{{text}}", text)
-    cmd = ["claude", "-p", prompt, "--model", model, "--effort", effort, "--output-format", "json",
+    say = argv[argv.index("--say") + 1] if "--say" in argv else ""      # one more sentence a user might add, before the text
+    head, body = tpl.split("-->", 1)[1].strip().split("{{text}}", 1)
+    prompt = head.rstrip() + (say and "\n" + say) + "\n\n" + text + body
+    cmd = ["claude", "-p", prompt, "--model", model, "--effort", effort, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--allowedTools", *TOOLS]
     ver = subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip()
     t0 = time.time()
@@ -72,10 +74,21 @@ def main(argv):
     except subprocess.TimeoutExpired as e:
         out, err, code = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
     minutes = round((time.time() - t0) / 60, 1)
-    try:
-        res = json.loads(out)
-    except Exception:
-        res = {"raw": out[-4000:]}
+    res, opened, ran = {"raw": out[-4000:]}, [], []     # the last line is the result; before it, every tool call
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except Exception:
+            continue
+        if ev.get("type") == "result":
+            res = ev
+        for c in ((ev.get("message") or {}).get("content") or []) if ev.get("type") == "assistant" else []:
+            if isinstance(c, dict) and c.get("type") == "tool_use":
+                i = c.get("input") or {}
+                if c.get("name") in ("Read", "Glob", "Grep"):
+                    opened.append(str(i.get("file_path") or i.get("path") or i.get("pattern") or "").replace(str(tmp) + "/", "").replace("/private" + str(tmp) + "/", ""))
+                elif c.get("name") == "Bash":
+                    ran.append(str(i.get("command", ""))[:200])
     dest.parent.mkdir(parents=True, exist_ok=True)
     runs = [p for p in (tmp / "work").iterdir() if p.is_dir() and p.name != "demo"] if (tmp / "work").exists() else []
     if runs:
@@ -86,7 +99,7 @@ def main(argv):
             "exit": code, "prompt_version": "start_v2", "temp": str(tmp), "run_folder": runs[0].name if runs else None,
             "result": res.get("result") if isinstance(res, dict) else None,
             "num_turns": res.get("num_turns") if isinstance(res, dict) else None,
-            "stderr_tail": (err or "")[-1500:], "user_settings": user_settings()}
+            "said": say, "opened": opened, "ran": ran, "stderr_tail": (err or "")[-1500:], "user_settings": user_settings()}
     (dest / "clean_run.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     print(f"用时 {minutes} 分钟，退出码 {code}。结果在 {dest}")
     return 0 if code == 0 else 1
