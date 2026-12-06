@@ -5,7 +5,7 @@ All positions in a design are fractions of the picture (x of its width, y of its
 fractions of its shorter side; line weights are px on a 2400 px canvas. So one design renders at any size and
 any aspect ratio without cutting anything: every platform size is rendered on its own, not cropped.
 """
-import math
+import cmath, math
 import numpy as np
 from PIL import Image, ImageDraw
 from . import surfaces as S
@@ -192,7 +192,24 @@ def polylines(shape, W, H):
                 of["at"] = [x0 + (x1 - x0) * fx_, y0 + (y1 - y0) * (j + 0.5) / rows]
                 out += polylines(of, W, H)
         return out
-    raise ValueError(f"不认识的形 {k!r}，可用：circle arc rect band wedge wave spiral path polygon repeat")
+    if k == "trail":                                     # a rectangle caught in steps on its way from one sheet to another
+        def rect(e):                                     # the steps turn, move and shrink together, so their centres lie on a logarithmic spiral
+            x0, y0, x1, y1 = e["box"]
+            return complex((x0 + x1) / 2 * W, (y0 + y1) / 2 * H), (x1 - x0) * W, (y1 - y0) * H, -math.radians(e.get("rotate", 0))
+        (a, aw, ah, ar), (b, bw, bh, br) = rect(shape["from"]), rect(shape["to"])
+        n = max(1, int(shape.get("count", 3)))
+        s_ = math.sqrt((bw * bh) / (aw * ah))
+        m = s_ * cmath.exp(1j * (br - ar))
+        pole = None if abs(1 - m) < 0.04 else (b - m * a) / (1 - m)
+        out = []
+        for j in range(1, n + 1):
+            t = j / (n + 1)
+            c = a + (b - a) * t if pole is None else pole + (s_ ** t) * cmath.exp(1j * (br - ar) * t) * (a - pole)
+            w, h, r = aw ** (1 - t) * bw ** t / 2, ah ** (1 - t) * bh ** t / 2, ar + (br - ar) * t
+            pts = [c + complex(dx, dy) * cmath.exp(1j * r) for dx, dy in ((-w, -h), (w, -h), (w, h), (-w, h))]
+            out.append((np.array([[q.real, q.imag] for q in pts]), True))
+        return out
+    raise ValueError(f"不认识的形 {k!r}，可用：circle arc rect band wedge wave spiral path polygon repeat trail")
 
 
 def _dash(pts, on, off):
@@ -384,6 +401,14 @@ def render(design, size=(2400, 2400), root=None, info=None):
     img = _f(canvas)
     cover = []
     for k, form in enumerate(design.get("forms") or []):
+        if form.get("shape") == "trail":                 # "from"/"to" may name a sheet by its number: its box and tilt are used
+            form = dict(form)
+            for end in ("from", "to"):
+                e = form.get(end)
+                if isinstance(e, int) and 0 <= e < len(fields):
+                    form[end] = {"box": bx[e], "rotate": fields[e].get("rotate", 0)}
+                elif not (isinstance(e, dict) and e.get("box")):
+                    raise ValueError(f"trail 的 {end} 写一块的序号（从 0 数），或 {{\"box\": [x0, y0, x1, y1], \"rotate\": 角度}}")
         pl = polylines(form, W, H)
         states = form.get("states")
         row = []
