@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from .abstract import compose as C, quality as Q, surfaces as S
+from . import diagram as DG
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"
@@ -34,7 +35,6 @@ MAX_FIX = 3                   # tries at one step before the run stops and says 
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
 BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper gets a reminder (not a stop)
-LIKE = 0.8                    # two layouts whose lines overlap this much are the same arrangement (see alike())
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
 SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "group", "trail")
@@ -81,12 +81,16 @@ def skeletons():
 
 
 def lines_of(sid):
-    """where the lines of a prototype's drawn example are (an array), or None. The example itself is not shipped:
-    an Agent that could open it would fill it in."""
+    """where the lines of a prototype's layout diagram are (an array), or None."""
     if not LINES.exists():
         return None
     with np.load(LINES) as z:
         return z[sid].astype(np.float32) if sid in z.files else None
+
+
+def letters_of(sk):
+    """the region letters a prototype names (A, B, C ...), read from its layer texts."""
+    return sorted(set(re.findall(r"[A-Z]", "".join(sk.get("layers") or []))))
 
 
 def ticket(name, **vars):
@@ -129,7 +133,7 @@ def check_brief(brief):
     if not isinstance(sk, dict) or sk.get("id") not in lib:
         P.append("skeleton.id 写构图库里的一个编号（" + " ".join(lib) + "，见 docs/COMPOSITIONS.md）")
     elif not str(sk.get("why", "")).strip():
-        P.append("skeleton.why 没写：这个骨架说的关系，和 card.relation 那句怎么对上；哪里不贴切也照实写")
+        P.append("skeleton.why 没写：这个原型说的关系，和 card.relation 那句怎么对上；哪里不贴切也照实写")
     S_ = brief.get("searches")
     if not isinstance(S_, list) or not 4 <= len(S_) <= 12:
         return P + ["searches 写 4–12 条：你想摊开来看的素材，每条 {\"id\": \"s1\", \"query\": \"英文检索词\", \"why\": \"为什么想看它\"}"]
@@ -234,7 +238,11 @@ def structure(d, n=240):
                               "state": {"style": "outline", "color": "#000000", "width": 14}})
     if d.get("accent"):
         flat["accent"] = {**d["accent"], "color": "#000000"}
-    a = np.asarray(C.render(flat, (n, n)).convert("L").filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+    return _edges(C.render(flat, (n, n)), n)
+
+
+def _edges(img, n):
+    a = np.asarray(img.convert("L").filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
     e = (np.abs(np.diff(a, axis=0, prepend=a[:1])) + np.abs(np.diff(a, axis=1, prepend=a[:, :1]))) > 0.03
     return np.asarray(Image.fromarray((e * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(n * 0.03)), np.float32)
 
@@ -243,31 +251,6 @@ def alike(a, b):
     """0–1: how much the lines of two layouts overlap. Measured on earlier runs: four pictures that had all followed
     one recipe scored 0.83–0.95 with each other; pictures from different prototypes 0.36 on average."""
     return float((a * b).sum() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
-
-
-def too_alike(run, d, sid):
-    """a prototype is not a template. A problem (text) when this design's arrangement repeats the prototype's drawn
-    example, or an earlier picture made from the same prototype on this machine; else None."""
-    try:
-        s = structure(d)
-    except Exception:
-        return None                                      # a design that cannot be drawn is reported by the other checks
-    ex = lines_of(sid)
-    if ex is not None and alike(s, ex) >= LIKE:
-        return ("这张图的摆法和这个原型现成的一张示意图几乎一样。原型不是填空的模版：位置、大小、数量都不在原型里。"
-                "回到你挑的素材：分界切在素材的哪条线上、形从哪里走到哪里、各块多大，跟着它们重新定")
-    earlier = sorted(WORK.glob("*/out/design.json"), key=lambda f: f.stat().st_mtime, reverse=True)[:12]
-    for f in earlier:
-        if f.parent.parent == run.dir:
-            continue
-        try:
-            o = json.loads(f.read_text())
-            if (o.get("skeleton") or {}).get("id") == sid and alike(s, structure(o["design"])) >= LIKE:
-                return (f"这张图的摆法和之前用同一个原型做的一张（{f.parent.parent.name}）几乎一样，只是换了素材。"
-                        "同一个原型，两段文字不该做成同一张图。回到这一次的素材，跟着它里面的线、方向和明暗重新定各块的位置和大小")
-        except Exception:
-            continue
-    return None
 
 
 # ---------- real materials ----------
@@ -479,20 +462,21 @@ main{{max-width:1240px;margin:0 auto;padding:36px 28px 80px}}h1{{font-size:22px;
 .text{{white-space:pre-wrap;background:#fff;padding:20px 22px;border-radius:6px;max-height:720px;overflow:auto;font-size:15px}}
 img{{max-width:100%;display:block;border-radius:4px}}table{{border-collapse:collapse}}td{{padding:4px 18px 4px 0;vertical-align:top}}
 .sizes{{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-items:end}}figure{{margin:0}}figcaption{{font-size:13px;color:#666;margin-top:6px}}
-.sk{{display:flex;gap:18px;align-items:flex-start;margin-top:12px}}.sk figure{{width:220px;flex:none}}
+.sk{{display:flex;gap:18px;align-items:flex-start;margin-top:12px}}.sk figure{{width:440px;flex:none}}
 .ok{{color:#1c6b3a}}.no{{color:#a8321e}}@media(max-width:800px){{.two{{grid-template-columns:1fr}}}}</style><main>
 <h1>{e(run.name)}</h1>
 <div class="two"><div><h2 style="margin-top:0">文字</h2><div class="text">{e(text)}</div></div>
 <div><h2 style="margin-top:0">拼贴</h2><img src="master.png"></div></div>
 <h2>这张图画的是什么</h2>
 <table><tr><td>对准原文的</td><td>{e(card.get('aim',''))}</td></tr><tr><td>这一点里的关系</td><td>{e(card.get('relation',''))}</td></tr>
-<tr><td>构图骨架</td><td>{e(skline)}</td></tr>
-<tr><td>骨架怎么跟着素材调</td><td>{e(sk.get('fit', ''))}</td></tr>
+<tr><td>构图原型</td><td>{e(skline)}</td></tr>
+<tr><td>布局图上的各个区域，这张图里是什么</td><td>{'<br>'.join(f"<b>{e(k)}</b>　{e(v)}" for k, v in (sk.get('letters') or {}).items())}</td></tr>
+<tr><td>布局哪里跟着素材挪了</td><td>{e(sk.get('fit', ''))}</td></tr>
 <tr><td>看完素材后的判断</td><td>{e(mat.get('why', ''))}</td></tr>
 <tr><td>这张图的素材</td><td>{e(mixline)}</td></tr>
 <tr><td>画法</td><td>{e(d.get('idea',''))}</td></tr>
 <tr><td>退后看</td><td>{e(lookline)}；改了 {nrev} 次</td></tr></table>
-<div class="sk"><figure><img src="skeleton.jpg"><figcaption>这个原型画出来的一张示意（给人看的，Agent 拿不到；斜纹灰 = 真实素材）</figcaption></figure>{first}</div>
+<div class="sk"><figure><img src="skeleton.jpg"><figcaption>这个原型的布局图：左边各层叠在一起，右边每层单独，从底下往上编号；灰色只为分清区域</figcaption></figure>{first}</div>
 <h2>量得出来的检查</h2>
 <table><tr><td>用时</td><td class="{'ok' if mins <= LIMIT_MIN else 'no'}">{mins} 分钟（上限 {LIMIT_MIN} 分钟）</td></tr>
 <tr><td>主图像素</td><td class="ok">{rep['square_1x1']['size'][0]}×{rep['square_1x1']['size'][1]}</td></tr>
@@ -548,6 +532,7 @@ def step_read(run):
     run.log("gathered", searches=len(brief["searches"]))
     run.save()
     print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
+                 letters="、".join(letters_of(skeletons()[brief["skeleton"]["id"]])),
                  limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"]))
     return 0
 
@@ -596,12 +581,22 @@ def step_compose(run):
         P.append("material.why 没写：看完素材以后，这张图打算用多少真实素材、多少画出来的表面，为什么（一两句）")
     first = brief["skeleton"]["id"]
     if not isinstance(sk, dict) or sk.get("id") not in lib:
-        P.append("skeleton.id 写这张图用的骨架编号（" + " ".join(lib) + "）")
+        P.append("skeleton.id 写这张图用的原型编号（" + " ".join(lib) + "）")
     else:
+        need, lt = letters_of(lib[sk["id"]]), sk.get("letters")
+        if not isinstance(lt, dict) or any(not str(lt.get(k, "")).strip() for k in need):
+            P.append(f"skeleton.letters 没写全：{sk['id']} 的布局图上有 {'、'.join(need)} 这几个区域，每个字母写一条：这张图里它是什么。"
+                     "布局里写了可有可无的，不用就写「不用」和原因")
+        else:
+            used = {k: re.sub(r"\s+", "", str(lt[k])) for k in need if not str(lt[k]).strip().startswith("不用")}
+            same = [(x, y) for x in used for y in used if x < y and used[x] == used[y]]
+            if same:
+                P.append(f"skeleton.letters 里 {same[0][0]} 和 {same[0][1]} 写的是同一样东西。不同的字母是不同的东西；"
+                         "同一样东西出现几次，布局图上是同一个字母加数字")
         if not str(sk.get("fit", "")).strip():
-            P.append("skeleton.fit 没写：骨架怎么跟着素材调的（素材里的哪条线、哪处明暗定了分界和形的位置）")
+            P.append("skeleton.fit 没写：布局图上的位置和大小，哪里跟着素材挪了（素材里的哪条线、哪处明暗定了哪条分界、哪个形的位置）；没挪也写明")
         if sk["id"] != first and not str(sk.get("changed") or "").strip():
-            P.append(f"工单 1 选的骨架是 {first}，这里写的是 {sk['id']}。换骨架可以，在 skeleton.changed 里写看到了什么让你换")
+            P.append(f"工单 1 选的原型是 {first}，这里写的是 {sk['id']}。换原型可以，在 skeleton.changed 里写看到了什么让你换")
     if not isinstance(d, dict):
         P.append("design 没写：这张图的设计（一个对象，写法见 docs/ABSTRACT.md 第二部分）")
     if P:
@@ -609,8 +604,6 @@ def step_compose(run):
     d["id"] = "设计"
     have = searched(run)
     P, R = check_design(d, card, have)
-    if not P and too_alike(run, d, sk["id"]):
-        P.append(too_alike(run, d, sk["id"]))
     if not P:
         P += fetch_picks(run, [d])
     if not P:
@@ -623,6 +616,7 @@ def step_compose(run):
     run.state["step"] = "look"
     run.state["material"] = mat
     run.state["skeleton"] = {"id": sk["id"], "name": lib[sk["id"]]["name"], "why": brief["skeleton"].get("why", ""), "fit": sk.get("fit", ""),
+                             "letters": sk.get("letters") or {},
                              "first": first, "changed": sk.get("changed") if sk["id"] != first else None}
     run.log("preview")
     run.save()
@@ -659,9 +653,6 @@ def step_look(run):
         new["id"] = d["id"]
         new.setdefault("idea", d.get("idea", ""))
         p, r = check_design(new, card, have)
-        sid = (run.state.get("skeleton") or {}).get("id")
-        if not p and sid in skeletons() and too_alike(run, new, sid):
-            p.append(too_alike(run, new, sid))
         if not p:
             p += fetch_picks(run, [new])
         if not p:
@@ -824,41 +815,50 @@ def cmd_demo(argv):
 
 
 def cmd_skeletons(argv):
-    """rebuild what the Agent reads of the composition library from collage/skeletons/*.json."""
+    """rebuild what the Agent reads of the composition library: docs/COMPOSITIONS.md from collage/skeletons/*.json
+    (words), and the layout diagrams from the diagram specs (collage/diagram.py) in --sketches <folder>."""
     lib = skeletons()
     src = pathlib.Path(argv[argv.index("--sketches") + 1]) if "--sketches" in argv else SKETCHES
     drawn = {sid: json.loads((src / f"{sid}.json").read_text()) for sid in lib if (src / f"{sid}.json").exists()}
-    if drawn:                                            # the pictures for people and the lines for the check; the designs stay where they are
-        cell, pad, top, cols = 440, 14, 34, 4
+    if drawn:
+        cell, pad, top, cols = 360, 14, 34, 5
         rows_n = -(-len(drawn) // cols)
         sh = Image.new("RGB", (cols * (cell + pad) + pad, rows_n * (cell + top + pad) + pad), "#FFFFFF")
         dr = ImageDraw.Draw(sh)
         (ROOT / "docs" / "compositions").mkdir(exist_ok=True)
-        for k, (sid, ex) in enumerate(drawn.items()):
+        for old in (ROOT / "docs" / "compositions").glob("k*.jpg"):
+            old.unlink()
+        for k, (sid, spec) in enumerate(drawn.items()):
             x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
-            dr.text((x + 2, y + 4), sid, fill="black", font=_font(22))
-            im = draw(ex["sketch"], (cell, cell), None)
-            im.save(ROOT / "docs" / "compositions" / f"{sid}.jpg", quality=88)
-            sh.paste(im, (x, y + top))
+            dr.text((x + 2, y + 4), f"{sid}  {lib[sid]['name']}", fill="black", font=_font(18))
+            DG.sheet(spec).save(ROOT / "docs" / "compositions" / f"{sid}.jpg", quality=90)
+            sh.paste(DG.diagram(spec, (cell, cell)), (x, y + top))
         sh.save(ROOT / "docs" / "compositions.jpg", quality=88)
-        np.savez_compressed(LINES, **{sid: structure(ex["sketch"]).astype(np.uint8) for sid, ex in drawn.items()})
+        np.savez_compressed(LINES, **{sid: _edges(DG.diagram(spec, (240, 240), labels=False, shadows=False, frame=False), 240).astype(np.uint8)
+                                      for sid, spec in drawn.items()})
     L = ["# 构图库", "",
-         "一张图先从这里选一个大概的构图，再去找素材。这里的每一个都是**原型**：一个出发点，不是成品的构图。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/*.json` 生成；加一个原型就是加一个文件。", "",
+         "一张图先从这里选一个构图原型，再去找素材。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/` 生成，不要手改。", "",
          "## 怎么用", "",
-         "- **按关系选，不按样子选。** 先问：这段文字最要紧的那一点，是什么和什么的关系？一件事在变、从很多里出一个、指出一点、一股力、表面下还有一层……再找说这种关系的原型。同一段文字常有两三个说得通，挑和它的语气最合的。",
-         "- **原型不是填空的模版。** 每个原型只写画面里要认得出哪几个角色、它们靠什么连成一件事。位置、大小、数量、方向都不在原型里。不要把角色当成格子、一格填一张图：一张素材可以自己担两个角色，一个角色也可以由几样东西一起担。",
-         "- **摆法从素材来。** 每个原型下面列了见过的摆法，是从几张现成的图上记下来的，只是例子。这张图自己的摆法，等看完素材，跟着素材里已经有的线、方向和明暗定：先看这几样东西自己想怎么放，再回来问，原文那个关系在这种放法里靠什么认得出来。",
-         "- **成品里认得出的应该是那个关系，不是某一种摆法。** 同一个原型，两段文字做出来不该像同一张图。",
+         "- **按关系选，不按样子选。** 先问：这段文字最要紧的那一点，是什么和什么的关系？一件事在变、从很多里出一个、指出一点、一股力、表面下面还有一层、几样东西并列……然后找说这种关系的那一个。",
+         "- **原型只定布局，布局是分层的。** 拼贴是一层压一层做出来的：每个原型写的是有几层、每层上有哪几个区域、谁压着谁。"
+         "每个原型有一张布局图 `docs/compositions/<编号>.jpg`：左边是各层叠在一起的样子，右边是每一层单独的样子，从最底下往上编号。全部原型的总览在 `docs/compositions.jpg`。",
+         "- **字母只是区域的名字。** A、B、C 是不同的东西；C1、C2、C3 是同一样东西出现几次（或同一样东西的几种样子）。"
+         "布局图上的灰只是为了把区域分清，不代表任何素材、颜色或明暗。",
+         "- **原型不管每个区域用什么做。** 每个字母在这张图里是什么（一张照片、一幅版画、一种画出来的表面、一块实色……），由你读完原文、看完素材定。"
+         "两张图用同一个原型，布局相近是应该的；它们的不同在每个字母是什么。",
+         "- **位置和大小是出发点。** 分界可以挪到素材里已有的一条线上，区域的大小可以跟着素材里的东西调，数量写了「几个」的由你定。层次不要丢：谁在底下、谁压着谁，成品里要看得出来。",
          "- **拿得松一点。** 找回来的素材明显更适合另一个原型，可以换一次，写明看到了什么。",
          "- **都不完全贴切**，挑最近的一个，照实写哪里不贴切。", "",
          "| 编号 | 原型 | 它说的关系 |", "|---|---|---|"]
     L += [f"| `{sid}` | {sk['name']} | {sk['says']} |" for sid, sk in lib.items()]
     for sid, sk in lib.items():
-        L += ["", f"## {sid}　{sk['name']}", "", sk["says"], "", "角色（只写要有什么，不写在哪、多大、几个）：", ""] + [f"- {x}" for x in sk["roles"]] + [f"- {sk['accent']}", "",
-              *((["见过的摆法（从几张现成的图上记下来的，只是例子）：", ""] + [f"- {x}" for x in sk["ways"]]) if len(sk["ways"]) > 1 else
-                ["见过的摆法：只见过一张图，这里不写它是怎么摆的，免得照着它摆。这张图的摆法全部跟着你的素材定。"]), "", f"要小心的：{sk['care']}"]
+        L += ["", f"## {sid}　{sk['name']}", "", sk["says"], "", f"布局图：`docs/compositions/{sid}.jpg`。从最底下一层往上：", ""]
+        L += [f"{n}. {x}" for n, x in enumerate(sk["layers"], 1)]
+        if sk.get("seen"):
+            L += ["", "在现成的图上见过的（只是例子，不是要照着做的）：", ""] + [f"- {x}" for x in sk["seen"]]
+        L += ["", f"要小心的：{sk['care']}"]
     (ROOT / "docs" / "COMPOSITIONS.md").write_text("\n".join(L) + "\n")
-    print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md" + (f"；{len(drawn)} 张示意：docs/compositions.jpg、docs/compositions/、{LINES.name}" if drawn else "（没有示意图的原稿，图没有重画）"))
+    print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md" + (f"；{len(drawn)} 张布局图：docs/compositions.jpg、docs/compositions/、{LINES.name}" if drawn else "（没有布局图的原稿，图没有重画）"))
     return 0
 
 
