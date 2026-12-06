@@ -14,11 +14,11 @@
   "id": "B",
   "idea": "一张深色卡纸斜压在等高线底上，同一个圆在底上只是细线，到卡纸上被挖穿，洞里露出星空；黄点在圆进卡纸的那一处",
   "palette": {
-   "paper": "#E9E4D6",
+   "paper": "#EDE6D6",
    "ink": "#191A1C",
-   "deep": "#232B3A",
+   "deep": "#40312A",
    "light": "#F3EFE4",
-   "accent": "#E8B923"
+   "accent": "#D9482B"
   },
   "layout": {
    "type": "full"
@@ -65,8 +65,8 @@
       "style": "cut",
       "shows": {
        "surface": "stars",
-       "color": "#0C0E14",
-       "dust": "#8C7BA8"
+       "color": "#120E12",
+       "dust": "#B98A6A"
       },
       "depth": 16
      }

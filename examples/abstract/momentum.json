@@ -14,11 +14,11 @@
   "id": "C",
   "idea": "一束楔形的光从左下的石头里射出，斜穿过三块斜切的纸，越往右越亮，冲出右上角；整张图朝那个方向拖出速度",
   "palette": {
-   "paper": "#ECE7DA",
+   "paper": "#F0E9DC",
    "ink": "#121316",
-   "deep": "#1B2A6B",
+   "deep": "#7A1F1F",
    "light": "#FBF6E6",
-   "accent": "#FF4F1F"
+   "accent": "#FFD23F"
   },
   "layout": {
    "type": "full"
