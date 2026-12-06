@@ -6,7 +6,7 @@
 Candidates land in work/<run>/candidates/<slot>/; picks in work/<run>/materials/<slot>.jpg with a
 credits entry in work/<run>/credits.json.
 """
-import io, json, pathlib, re, sys, time, urllib.error, urllib.request
+import io, json, pathlib, re, sys, threading, time, urllib.error, urllib.request
 from PIL import Image, ImageDraw
 from .sources import search, UA, _CTX
 
@@ -29,23 +29,45 @@ def _wikimedia_thumb(url, width=3840):
     return f"{base}/thumb/{d}/{name}/{thumb}"
 
 
-def download(url, timeout=60):
-    """the file at url. Wikimedia often refuses full originals to scripts (HTTP 429 / 403): then wait and try
-    once more, and fall back to its 3840 px rendering, which is enough for a 2400 px canvas."""
-    url = url.split("?utm_")[0]
-    try:
+_SLOW = {"upload.wikimedia.org": 0.6}     # hosts that refuse bursts: seconds to leave between two requests
+_LOCKS, _LAST = {}, {}
+
+
+def _paced(url, timeout):
+    """one request; to a host that refuses bursts, requests queue up and keep a distance."""
+    host = url.split("/")[2] if "://" in url else ""
+    gap = _SLOW.get(host)
+    if not gap:
         return _get_bytes(url, timeout)
-    except urllib.error.HTTPError as e:
-        if e.code not in (429, 403, 503):
-            raise
-        time.sleep(3)
+    with _LOCKS.setdefault(host, threading.Lock()):
+        wait = _LAST.get(host, 0) + gap - time.time()
+        if wait > 0:
+            time.sleep(wait)
         try:
             return _get_bytes(url, timeout)
-        except urllib.error.HTTPError as e2:
-            alt = _wikimedia_thumb(url)
-            if not alt or e2.code not in (429, 403, 503):
-                raise
-            return _get_bytes(alt, timeout)
+        finally:
+            _LAST[host] = time.time()
+
+
+def download(url, timeout=60):
+    """the file at url. Wikimedia refuses bursts and often full originals to scripts (HTTP 429 / 403): its
+    3840 px rendering is asked first (enough for a 2400 px canvas), requests to it keep a distance, and a
+    refusal is retried after a wait."""
+    url = url.split("?utm_")[0]
+    alt = _wikimedia_thumb(url) if "/commons/thumb/" not in url else None
+    last = None
+    for k, wait in enumerate((0, 4, 9)):
+        time.sleep(wait)
+        for u in ([alt] if alt else []) + [url]:
+            try:
+                return _paced(u, timeout)
+            except urllib.error.HTTPError as e:
+                last = e
+                if e.code == 404 and u == alt:              # smaller than 3840 px: there is no such rendering
+                    continue
+                if e.code not in (429, 403, 503):
+                    raise
+    raise last
 
 
 MIN_EDGE = 2000   # long edge a candidate needs to count as sharp enough (D-048)

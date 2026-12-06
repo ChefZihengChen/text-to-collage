@@ -372,6 +372,9 @@ def render(design, size=(2400, 2400), root=None, info=None):
         for later in regions[i + 1:]:
             v = v * (1 - later)
         vis.append(v)
+    if info is not None:                                 # how much of the picture each sheet takes; real = found materials
+        info["field_share"] = [round(float(v.mean()), 3) for v in vis]
+        info["real_share"] = round(float(sum(v.mean() for v, f in zip(vis, fields) if f.get("surface") == "photo")), 3)
     img = _f(canvas)
     cover = []
     for k, form in enumerate(design.get("forms") or []):

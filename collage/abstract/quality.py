@@ -58,4 +58,5 @@ def check(img, info=None, final=True):
 
 def report(img, info=None):
     _, share = blur_map(img)
-    return {"size": list(img.size), "blur_share": round(share, 3), "photos": (info or {}).get("photos") or []}
+    return {"size": list(img.size), "blur_share": round(share, 3), "photos": (info or {}).get("photos") or [],
+            "real_share": (info or {}).get("real_share", 0.0)}

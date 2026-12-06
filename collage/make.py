@@ -23,12 +23,15 @@ ACTIVE = WORK / ".active_make"
 LIMIT_MIN = 8                 # one picture should take no longer than this
 PREVIEW = 1000
 MAX_FIX = 3                   # tries at one step before the run stops and says why
+MAX_MAT = 2                   # rounds of looking at candidate sheets; after that the first usable candidate is taken
 IDS = ("A", "B", "C")
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
 SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat")
 STYLES = ("solid", "outline", "dashed", "dotted", "ghost", "hatch", "glow", "broken", "emboss", "cut", "none")
 EDGES = ("clean", "flush", "torn", "reeded", "halftone", "warp")
+MIXES = ("drawn", "mixed", "found")   # all drawn by the program / real materials next to drawn surfaces / mostly real materials
+MIX_ZH = {"drawn": "全部程序画", "mixed": "真实素材和程序画的表面混用", "found": "以真实素材为主"}
 
 
 def now():
@@ -87,7 +90,21 @@ def check_card(card):
     st = card.get("process")
     if isinstance(st, list) and not 2 <= len(st) <= 4:
         P.append("card.process 拆成 2–4 个状态")
+    m = card.get("material")
+    if not isinstance(m, dict):
+        P.append("card.material 没写（素材配比的判断：real 列出原文里能用真图的东西，lean 写 drawn / mixed / found，why 写理由）")
+    else:
+        if not isinstance(m.get("real"), list):
+            P.append("card.material.real 写成列表：原文里能用真图的实物、场所、质地；真没有就写 []")
+        if m.get("lean") not in MIXES:
+            P.append("card.material.lean 只能是 drawn（全部程序画）、mixed（真实素材和画出来的表面混用）、found（以真实素材为主）")
+        if not str(m.get("why", "")).strip():
+            P.append("card.material.why 没写：一句话，为什么这段文字适合这个配比")
     return P
+
+
+def real_count(d):
+    return sum(1 for f in d.get("fields") or [] if f.get("surface") == "photo")
 
 
 def check_design(d, card):
@@ -117,9 +134,15 @@ def check_design(d, card):
         kinds.append(s + ":" + str(f.get("query", "")) if s == "photo" else s)
     if len(set(kinds)) < 2 and len(F) >= 2:
         P.append(f"{did}：各块用的是同一种表面。至少两种不同的表面（或一块真实素材加一种表面）")
-    nph = sum(1 for f in F if f.get("surface") == "photo")
-    if nph > 2:
-        P.append(f"{did}：真实素材最多 2 块（现在 {nph} 块），其余用画出来的表面")
+    nph, mix = real_count(d), d.get("mix")
+    if mix not in MIXES:
+        P.append(f"{did}：mix 没写。写 drawn（全部程序画）、mixed（真实素材和画出来的表面混用）或 found（以真实素材为主）")
+    elif mix == "drawn" and nph:
+        P.append(f"{did}：mix 写的是 drawn，却有 {nph} 块真实素材。改 mix，或把那几块换成画出来的表面")
+    elif mix == "mixed" and not (nph >= 1 and len(F) - nph >= 1):
+        P.append(f"{did}：mix 写的是 mixed，要至少一块真实素材（surface 写 photo）加至少一块画出来的表面（现在真实素材 {nph} 块，共 {len(F)} 块）")
+    elif mix == "found" and not (nph >= 2 and len(F) - nph <= 1):
+        P.append(f"{did}：mix 写的是 found，要至少两块真实素材，画出来的表面最多一块（现在真实素材 {nph} 块，共 {len(F)} 块）")
     for k, fm in enumerate(d["forms"]):
         if fm.get("shape") not in SHAPES:
             P.append(f"{did} 第 {k} 个形：不认识 {fm.get('shape')!r}，可用：{' '.join(SHAPES)}")
@@ -159,8 +182,16 @@ def check_rendered(d, info, img):
     return P, R
 
 
-def check_variety(designs):
+def check_variety(designs, card):
     P = []
+    mixes = [d.get("mix") for d in designs]
+    lean = (card.get("material") or {}).get("lean")
+    if len(set(mixes)) < 2:
+        P.append(f"三个方案的素材配比都是 {mixes[0]}。三个方案里至少要有两种配比（drawn / mixed / found），这样才看得出哪种更对")
+    if all(m == "drawn" for m in mixes):
+        P.append("三个方案都没用真实素材。至少一个方案用开放素材库里的真实图片；原文没有实物时，用真实的抽象素材（星云、显微、矿物切面、航拍地貌、微距纹理）")
+    if lean in MIXES and lean not in mixes:
+        P.append(f"card.material.lean 判断的是 {lean}，三个方案里却没有一个是这种配比。至少一个方案照这个判断做")
     lay = [json.dumps([(d.get("layout") or {}).get("type", "full"), [bool(f.get("points") or f.get("box")) for f in d["fields"]]]) for d in designs]
     main = [d["forms"][0].get("shape") for d in designs]
     if len(set(lay)) == 1 and (designs[0].get("layout") or {}).get("type", "full") != "full":
@@ -172,28 +203,44 @@ def check_variety(designs):
 
 # ---------- real materials ----------
 
-def find_photos(run, designs):
-    """for every photo field with a query: search the open collections once, save a numbered candidate sheet,
-    download the first usable candidate. Returns problems."""
+def find_photos(run, designs, download=True, notes=None):
+    """for every photo field with a query: search the open collections once and save a numbered candidate sheet;
+    with download, fetch the candidate the Agent picked (field "pick"), or the first usable one. Returns problems."""
     from . import sources, fetch
     P = []
-    jobs = [(d, i, f) for d in designs for i, f in enumerate(d["fields"]) if f.get("surface") == "photo" and not f.get("file")]
     (run.dir / "photos").mkdir(exist_ok=True)
+    for d in designs:                                    # the query changed since the last search: the old choice no longer holds
+        for i, f in enumerate(d["fields"]):
+            cf = run.dir / "photos" / f"{d['id']}{i}.json"
+            if f.get("surface") == "photo" and f.get("query") and cf.exists() and json.loads(cf.read_text()).get("query") != f["query"]:
+                for k in ("file", "_cand", "pick"):
+                    f.pop(k, None)
+    jobs = [(d, i, f) for d in designs for i, f in enumerate(d["fields"]) if f.get("surface") == "photo" and not f.get("file")]
 
     def one(job):
         d, i, f = job
         slot = f"{d['id']}{i}"
         cf = run.dir / "photos" / f"{slot}.json"
-        if cf.exists() and json.loads(cf.read_text()).get("query") == f["query"]:
-            cands = json.loads(cf.read_text())["cands"]
+        old = json.loads(cf.read_text()) if cf.exists() else {}
+        if old.get("query") == f["query"] and old.get("cands"):
+            cands = old["cands"]
         else:
-            found, errs = sources.search(f["query"], n=5, sources=f.get("sources"))
-            ok = [c for c in found if sources.licence_kind(c.get("licence"))]
             big = lambda c: max(c["size"]) if c.get("size") and all(c["size"]) else None
-            ok = [c for c in ok if big(c) is None or big(c) >= fetch.MIN_EDGE]
-            ok.sort(key=lambda c: 0 if big(c) else 1)
-            cands = ok[:8]
-            cf.write_text(json.dumps({"query": f["query"], "cands": cands, "errors": errs}, ensure_ascii=False, indent=1))
+            words = f["query"].split()
+            tries = [f["query"]] + [" ".join(words[:k]) for k in (3, 2) if len(words) > k]     # nothing found: search wider
+            cands, errs, used = [], [], f["query"]
+            for src in (f.get("sources") or ["openverse", "wikimedia"], None):                   # then every collection
+                for q in tries:
+                    found, errs = sources.search(q, n=10, sources=src)
+                    ok = [c for c in found if sources.licence_kind(c.get("licence"))]
+                    ok = [c for c in ok if big(c) is None or big(c) >= fetch.MIN_EDGE]
+                    ok.sort(key=lambda c: 0 if big(c) else 1)
+                    cands, used = ok[:8], q
+                    if cands:
+                        break
+                if cands:
+                    break
+            cf.write_text(json.dumps({"query": f["query"], "searched": used, "cands": cands, "errors": errs}, ensure_ascii=False, indent=1))
             thumbs = []
             for c in cands:
                 try:
@@ -204,6 +251,8 @@ def find_photos(run, designs):
                 fetch.sheet(thumbs, run.dir / "photos" / f"{slot}_sheet.jpg", labels=[fetch.edge_label(c) for c in cands])
         if not cands:
             return f"{d['id']} 第 {i} 块：“{f['query']}” 在开放素材库里没搜到够大（长边 ≥{fetch.MIN_EDGE}px）又能用的图。换检索词，或把这块改成画出来的表面"
+        if not download:
+            return None
         want = f.get("pick")
         order = ([want] if isinstance(want, int) and 0 <= want < len(cands) else []) + [n for n in range(len(cands)) if n != want]
         for n in order[:4]:
@@ -217,6 +266,8 @@ def find_photos(run, designs):
                         im.thumbnail((4200, 4200), Image.LANCZOS)
                     im.save(dest, quality=93)
                 f["file"], f["_cand"] = str(dest.relative_to(run.dir)), n
+                if notes is not None and isinstance(want, int) and n != want:
+                    notes.append(f"{d['id']} 第 {i} 块：你挑的 {want} 号下载不了或不够大，换成了 {n} 号。挑中这个方案的话，打开 {slot}_{n}.jpg 再看一眼")
                 return None
             except Exception:
                 continue
@@ -225,6 +276,36 @@ def find_photos(run, designs):
     if jobs:
         with ThreadPoolExecutor(min(6, len(jobs))) as ex:
             P = [p for p in ex.map(one, jobs) if p]
+    return P
+
+
+def apply_materials(run, designs, chosen):
+    """materials.json: for each open slot a candidate number, {"pick": n, "focus": [x, y]}, or {"query": "..."} to search again."""
+    P = []
+    if not isinstance(chosen, dict):
+        return ["materials.json 写成一个对象：{\"A0\": 2, \"B1\": {\"pick\": 0, \"focus\": [0.5, 0.4]}}"]
+    for d in designs:
+        for i, x in enumerate(d.get("fields") or []):
+            slot = f"{d.get('id')}{i}"
+            if x.get("surface") != "photo" or x.get("file") or isinstance(x.get("pick"), int):
+                continue
+            c = chosen.get(slot)
+            c = {"pick": c} if isinstance(c, int) and not isinstance(c, bool) else c
+            cf = run.dir / "photos" / f"{slot}.json"
+            n = len(json.loads(cf.read_text())["cands"]) if cf.exists() else 0
+            if not isinstance(c, dict) or not (isinstance(c.get("pick"), int) or str(c.get("query", "")).strip()):
+                P.append(f"{slot} 没挑：写候选编号（0–{max(n - 1, 0)}），或写 {{\"query\": \"新的检索词\"}} 重搜")
+            elif c.get("query"):
+                x["query"] = str(c["query"]).strip()
+                if c.get("sources"):
+                    x["sources"] = c["sources"]
+                x.pop("pick", None)
+            elif not 0 <= c["pick"] < n:
+                P.append(f"{slot}：没有 {c['pick']} 号候选（只有 0–{n - 1}）")
+            else:
+                x["pick"] = c["pick"]
+                if isinstance(c.get("focus"), list) and len(c["focus"]) == 2:
+                    x["focus"] = c["focus"]
     return P
 
 
@@ -323,6 +404,10 @@ def report_html(run, d, card, rep, cr, text, pick):
                    for n in C.SIZES if n != "square_1x1")
     crs = "".join(f"<li>第 {c['field']} 块：{e(c['title'])}，{e(c['author'] or c['credit'])}，{e(c['licence'])}，<a href='{e(c['page'])}'>原页面</a></li>" for c in cr) \
         or "<li>全部由程序画出，没有用别人的素材。</li>"
+    mat = card.get("material") or {}
+    nreal, share = real_count(d), rep["square_1x1"].get("real_share", 0)
+    mixline = (f"{MIX_ZH.get(d.get('mix'), d.get('mix', ''))}：真实素材 {nreal} 块，占画面约 {round(share * 100)}%，其余由程序画出"
+               if nreal else "全部程序画：没有用真实素材")
     page = f"""<!doctype html><meta charset="utf-8"><title>{e(run.name)}</title>
 <style>body{{font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;margin:0;background:#f4f2ed;color:#1b1b1a}}
 main{{max-width:1240px;margin:0 auto;padding:36px 28px 80px}}h1{{font-size:22px;margin:0 0 20px}}h2{{font-size:16px;margin:34px 0 10px}}
@@ -336,6 +421,8 @@ img{{max-width:100%;display:block;border-radius:4px}}table{{border-collapse:coll
 <div><h2 style="margin-top:0">拼贴</h2><img src="master.png"></div></div>
 <h2>这张图画的是什么</h2>
 <table><tr><td>对准原文的</td><td>{e(card.get('aim',''))}</td></tr><tr><td>这件事的状态</td><td>{e(' → '.join(card['process']) if isinstance(card.get('process'), list) else card.get('process',''))}</td></tr>
+<tr><td>素材配比的判断</td><td>{e(MIX_ZH.get(mat.get('lean'), ''))}。{e(mat.get('why', ''))}</td></tr>
+<tr><td>这张图的素材</td><td>{e(mixline)}</td></tr>
 <tr><td>画法（方案 {e(d['id'])}）</td><td>{e(d.get('idea',''))}</td></tr><tr><td>为什么选它</td><td>{e(pick.get('why',''))}</td></tr></table>
 <h2>量得出来的检查</h2>
 <table><tr><td>用时</td><td class="{'ok' if mins <= LIMIT_MIN else 'no'}">{mins} 分钟（上限 {LIMIT_MIN} 分钟）</td></tr>
@@ -386,6 +473,21 @@ def step_design(run):
     card, designs = data.get("card"), data.get("designs") or []
     P = check_card(card)
     R = []
+    mf = run.dir / "materials.json"
+    if run.state["step"] == "materials" and not P:                                   # ticket 1b came back
+        if not mf.exists():
+            return fail(run, "挑素材", [f"还没有 {run.rel(mf)}"])
+        try:
+            chosen = json.loads(mf.read_text())
+        except Exception as ex:
+            return fail(run, "挑素材", [f"materials.json 不是合法的 JSON：{ex}"])
+        p = apply_materials(run, designs, chosen)
+        if p:
+            return fail(run, "挑素材", p)
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+        mf.unlink()
+        run.state["step"] = "design"
+        run.save()
     if [d.get("id") for d in designs] != list(IDS):
         P.append("designs 要正好三个，id 依次是 A、B、C")
     if P:
@@ -394,10 +496,28 @@ def step_design(run):
         p, r = check_design(d, card)
         P += p; R += r
     if not P:
-        P += check_variety(designs)
+        P += check_variety(designs, card)
     if P:
         return fail(run, "三个方案", P, R)
-    P += find_photos(run, designs)
+    P += find_photos(run, designs, download=False)
+    if P:
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+        return fail(run, "三个方案", P, R)
+    open_slots = [(d, i, x) for d in designs for i, x in enumerate(d["fields"])
+                  if x.get("surface") == "photo" and not x.get("file") and not isinstance(x.get("pick"), int)]
+    if open_slots and run.state.get("mat_rounds", 0) < MAX_MAT:                      # the Agent looks and picks: ticket 1b
+        run.state["mat_rounds"] = run.state.get("mat_rounds", 0) + 1
+        run.state["step"] = "materials"
+        run.log("materials", slots=len(open_slots))
+        run.save()
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+        rows = "".join(f"| `{d['id']}{i}` | {d['id']} 第 {i} 块 | {x['query']} | `{run.rel(run.dir / 'photos' / (d['id'] + str(i) + '_sheet.jpg'))}` |\n" for d, i, x in open_slots)
+        print(ticket("m1b_materials.md", run=run.name, dir=run.rel(run.dir), rows=rows,
+                     example=json.dumps({f"{d['id']}{i}": 0 for d, i, x in open_slots}, ensure_ascii=False)))
+        return 0
+    notes = []
+    P += find_photos(run, designs, notes=notes)
+    R += notes
     if P:
         f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
         return fail(run, "三个方案", P, R)
@@ -513,7 +633,7 @@ def step_pick(run):
     run.log("done")
     run.save()
     report_html(run, d, card, rep, cr, (run.dir / "text.md").read_text(), pick)
-    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), **rep}, ensure_ascii=False, indent=1))
+    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "mix": d.get("mix"), "real_pieces": real_count(d), **rep}, ensure_ascii=False, indent=1))
     _deactivate(run)
     mins = run.minutes()
     print(f"做完了。用时 {mins} 分钟" + ("" if mins <= LIMIT_MIN else f"（超过了 {LIMIT_MIN} 分钟的上限，照实告诉用户）") + "。\n"
@@ -577,7 +697,7 @@ def cmd_next(argv):
     if run.state["done"]:
         print(f"已经做完了：{run.rel(run.dir / 'out' / 'report.html')}")
         return 0
-    return {"design": step_design, "pick": step_pick}[run.state["step"]](run)
+    return {"design": step_design, "materials": step_design, "pick": step_pick}[run.state["step"]](run)
 
 
 def cmd_status(argv):
@@ -585,7 +705,7 @@ def cmd_status(argv):
     if not run.state:
         raise SystemExit(f"没有这个运行：{argv[0]}")
     st = run.state
-    print(f"{run.name}：" + ("做完了" if st["done"] else "停下了" if st.get("stopped") else {"design": "在工单 1（三个方案）", "pick": "在工单 2（挑一个）"}[st["step"]])
+    print(f"{run.name}：" + ("做完了" if st["done"] else "停下了" if st.get("stopped") else {"design": "在工单 1（三个方案）", "materials": "在工单 1b（挑真实素材）", "pick": "在工单 2（挑一个）"}[st["step"]])
           + f"；已用 {run.minutes()} 分钟；没通过的次数 {st['tries']}")
     return 0
 
@@ -639,7 +759,7 @@ def cmd_gate(argv):
             h["sig"] = sig
             run.save()
             if h["blocks"] <= 3:
-                print(f"还没做完，不能结束：{run.name} " + {"design": "在工单 1：写好 designs.json", "pick": "在工单 2：写好 pick.json"}[st["step"]]
+                print(f"还没做完，不能结束：{run.name} " + {"design": "在工单 1：写好 designs.json", "materials": "在工单 1b：写好 materials.json", "pick": "在工单 2：写好 pick.json"}[st["step"]]
                       + f"，然后运行 python3 -m collage.make next {run.name}", file=sys.stderr)
                 code = 2
     if code == 0 and (WORK / ".active").exists():
