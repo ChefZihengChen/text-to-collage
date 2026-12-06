@@ -1,0 +1,105 @@
+{
+ "card": {
+  "type": "argument",
+  "aim": "决定不是在会议上做出的，是在有人敢签字的那一刻",
+  "process": [
+   "摸底",
+   "压在纸面下",
+   "透出来"
+  ],
+  "mood": "克制",
+  "energy": "calm"
+ },
+ "design": {
+  "id": "B",
+  "idea": "一张深色卡纸斜压在等高线底上，同一个圆在底上只是细线，到卡纸上被挖穿，洞里露出星空；黄点在圆进卡纸的那一处",
+  "palette": {
+   "paper": "#E9E4D6",
+   "ink": "#191A1C",
+   "deep": "#232B3A",
+   "light": "#F3EFE4",
+   "accent": "#E8B923"
+  },
+  "layout": {
+   "type": "full"
+  },
+  "fields": [
+   {
+    "surface": "contour",
+    "ground": "paper",
+    "ink": "ink",
+    "levels": 14
+   },
+   {
+    "surface": "card",
+    "color": "deep",
+    "box": [
+     0.44,
+     -0.1,
+     1.1,
+     0.86
+    ],
+    "rotate": -7,
+    "edge": {
+     "type": "clean",
+     "shadow": 26,
+     "strength": 0.5
+    }
+   }
+  ],
+  "forms": [
+   {
+    "shape": "circle",
+    "at": [
+     0.5,
+     0.47
+    ],
+    "r": 0.3,
+    "states": [
+     {
+      "style": "outline",
+      "color": "ink",
+      "width": 10
+     },
+     {
+      "style": "cut",
+      "shows": {
+       "surface": "stars",
+       "color": "#0C0E14",
+       "dust": "#8C7BA8"
+      },
+      "depth": 16
+     }
+    ]
+   },
+   {
+    "shape": "band",
+    "from": [
+     0.06,
+     0.9
+    ],
+    "to": [
+     0.94,
+     0.9
+    ],
+    "width": 0.004,
+    "states": [
+     {
+      "style": "solid",
+      "color": "ink"
+     },
+     {
+      "style": "none"
+     }
+    ]
+   }
+  ],
+  "accent": {
+   "at": [
+    0.407,
+    0.185
+   ],
+   "size": 0.015
+  }
+ }
+}

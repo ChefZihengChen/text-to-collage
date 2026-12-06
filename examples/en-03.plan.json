@@ -1,0 +1,392 @@
+{
+ "concepts": [
+  {
+   "id": "A",
+   "grammar": "G3 剪破",
+   "method": "一整片 1940 年专利局卷宗室从上到下被剪开一道缝，缝里是已经亮着的超级计算机通道",
+   "uses": [
+    "种子①文件墙里透出的机房",
+    "种子②一层层的卷宗",
+    "变化：技术早已就绪，被流程挡在后面"
+   ],
+   "picture": "职员埋头整理成摞文件、架子顶到天花板的黑白旧照被剪开一道竖缝，缝里是彩灯铺地的机房走廊，光从缝里漏到纸上。"
+  },
+  {
+   "id": "B",
+   "grammar": "G1 截取",
+   "method": "名画里悬在文书上方、还没落笔的握笔的手，狠裁到只剩手和纸",
+   "uses": [
+    "种子③没落下的笔",
+    "who signs off when it's wrong"
+   ],
+   "picture": "一只握鹅毛笔的手停在空白文书上方，一条细线从笔尖垂到纸面，落点用点睛色。"
+  },
+  {
+   "id": "C",
+   "grammar": "G2 分场",
+   "method": "四块季节风景画并排（一年四个季度），一道光束横穿：前三块里被挡住、变暗，到第四块才落地",
+   "uses": [
+    "种子④四季 = 季度",
+    "measured in quarters, not demos"
+   ],
+   "picture": "冬、春、夏、秋四条竖带，一束光从左边射入，一路穿过、一路变弱，只在最后一块落下一点。"
+  }
+ ],
+ "chosen": "A",
+ "why": [
+  "A 一张图就说完原文的主句：技术已经亮着，挡在前面的是一整屋子纸和人。纸和机房的反差一眼可读，不用解释。",
+  "剪开的动作本身就是“流程”和“就绪的技术”之间的那道缝，手法和意思是一回事；真实素材铺满画面，一个大动作。",
+  "档位是「张」：一种光，从缝里漏出来照到纸上，正好对应“技术已经准备好”，不需要更强的特效。",
+  "B 只讲了“谁来签字”这一个子句，而且握笔的手容易读成“签约成功”；C 的季度比喻要靠解释才懂，四条风景也离科技和企业的语境太远。"
+ ],
+ "materials": [
+  {
+   "slot": "files",
+   "role": "一整面密密麻麻的文件、卷宗、档案架：采购、审查、合同这些流程的实体",
+   "queries": [
+    "Patent Office files Washington",
+    "Stacks of documents in Patent Office",
+    "File room Labor Relations Board",
+    "Storage Boxes National Archives Stack Area"
+   ],
+   "sources": [
+    "wikimedia"
+   ],
+   "per_source": 4,
+   "max": 16,
+   "note": "先在 Openverse 搜过 stacks of paper / pile of paperwork 等，结果多为 rawpixel 1024px 小图或带水印，放弃"
+  },
+  {
+   "slot": "machine",
+   "role": "已经准备好的技术：亮着的机房、超级计算机，有自己的光",
+   "queries": [
+    "NCCS Discover supercomputer",
+    "Discover Supercomputer NASA",
+    "NEW SUPERCOMPUTERS AT NASA Center for Climate Simulation",
+    "Columbia Supercomputer NASA"
+   ],
+   "sources": [
+    "wikimedia"
+   ],
+   "per_source": 8,
+   "max": 16,
+   "note": "Openverse 里同一张 NASA 照片是 rawpixel 带水印的版本，改到 Wikimedia 找原图"
+  }
+ ],
+ "pick_reasons": {
+  "files": "#2（存为 files_0）1940 年专利局卷宗室，LOC Harris & Ewing 公有领域照片：架子顶到天花板、桌上成摞文件、几个职员埋头处理，“流程”有人也有纸，比单纯的纸堆更像一个部门。原图 1 万像素，裁正方形后仍够清楚；照片里没有可读文字。",
+  "machine": "#4（存为 machine_0）NASA Discover 超级计算机走廊，竖幅，暗场里只有机柜灯和发光地板，灭点在正中，正好放进一道竖缝，而且自带光源。NASA 照片公有领域，Wikimedia 版本没有 rawpixel 的水印。"
+ },
+ "scene_notes": [
+  "卷宗室照片裁成正方形铺满全画面，统一成预设的纸墨色；只有机房保留原色：颜色只给意思所在的那一处。",
+  "竖缝在宽度的黄金分割附近（x≈1440），上窄下宽一点，边缘有剪纸的小抖动；缝内侧加深色内阴影表示纸的厚度，切口是一道浅色纸纤维线。",
+  "机房走廊的灭点放在缝的中间（y≈1180），彩色发光地板从缝底一路延伸到远处。",
+  "「张」的光：只把缝里的光做径向和横向的拖影，漏到两侧纸面（不是让纸面自己的高光发光），远端一个暖色辉光，再整体加对比和暗角。",
+  "下载说明：upload.wikimedia.org 对原图下载返回 429，改用 work/en-03/pick_thumb.py 下载 3840px 标准缩略图，授权和来源与原图相同，credits.json 里记录了实际下载地址。"
+ ],
+ "review": {
+  "G": {
+   "G1": "✓ 两张都是 Wikimedia 标为公有领域的美国政府照片（LOC、NASA），credits.json 有来源页",
+   "G2": "✓ 卷宗书脊上的小标签在原尺寸下也看不清；无 logo、水印",
+   "G3": "✓ 五个比例和两个小图都留住了竖缝和灭点",
+   "G4": "✓ 固定随机种子，重跑 md5 相同"
+  },
+  "S": {
+   "S1": [
+    4,
+    "知道标题，几秒能读出：满屋子纸和人中间裂开一道缝，后面的机器早就亮着"
+   ],
+   "S2": [
+    4,
+    "直接来自原文主句 The tech is ready long before the contract is，加上审查流程那一句；没有用机器人手、电路脑这类套路"
+   ],
+   "S3": [
+    4,
+    "两张都是高分辨率照片；缝顶部的光雾让机房上半段有点发白"
+   ],
+   "S4": [
+    4,
+    "一个大动作，竖缝在黄金分割，灭点引视线；左右两半的人物稍多，略满"
+   ],
+   "S5": [
+    "-",
+    "和同批其他图放一起才能判断"
+   ],
+   "S6": [
+    4,
+    "300px 下竖缝和彩色地板仍很醒目"
+   ]
+  },
+  "problems": [
+   "缝顶部的辉光让机房上半段发灰发白，层次不如下半段",
+   "纸面一侧人物较多，视线会被几张脸分走一点",
+   "漏到纸上的彩色光只在缝两侧窄窄一圈，力量感还可以再大胆一点"
+  ]
+ },
+ "style": {
+  "seams": [
+   "干净裁切"
+  ],
+  "choices": {
+   "seams": "用精确直线的裁切（沿原来的轻微上窄下宽）配纸张厚度的柔和内阴影，因为这张图的动作就是“剪开”，刀口应当干净；光仍从缝里漏到纸上。2026-12-05 按接缝选择算法整批分配替换画出来的撕边"
+  }
+ },
+ "layout": {
+  "structure": "hole",
+  "primary": 1,
+  "hole": {
+   "shape": "slit_v",
+   "size": [
+    0.1875
+   ],
+   "taper": 0.03,
+   "at": [
+    "golden",
+    "center"
+   ],
+   "margin": 60
+  },
+  "fields": [
+   {
+    "material": "files_room",
+    "key": null,
+    "focus": [
+     2011,
+     1402
+    ]
+   },
+   {
+    "material": "machine_0.jpg",
+    "key": {
+     "box": [
+      1350,
+      1700,
+      2500,
+      3900
+     ],
+     "pin": [
+      1925,
+      2660
+     ],
+     "core": [
+      1700,
+      2350,
+      2150,
+      3150
+     ]
+    },
+    "anchors": [
+     "hole"
+    ],
+    "key_frac": [
+     2.3,
+     2.6,
+     3.0
+    ]
+   }
+  ],
+  "pick": 3,
+  "pick_sig": {
+   "ratio": "slit_v 0.1875 0.618",
+   "fields": [
+    [
+     "texture",
+     0,
+     120,
+     117
+    ],
+    [
+     "hole",
+     2.3,
+     148,
+     120
+    ]
+   ]
+  },
+  "why": "候选 3 的缝在宽度右侧的黄金分割，和手做版几乎同位：左边埋头的职员和右边的老职员都留在纸上，缝切在两群人之间，机房走廊的尽头（原文 The tech is ready long before the contract is 里早已亮着的技术）落在缝的正中；候选 1 的缝偏左、右半边人挤成一堆，候选 2 居中太对称，候选 4 走廊放得太大、尽头的门洞读不出远近。"
+ },
+ "render": {
+  "note": "en-03 G3 slit + 张: the same picture as scene.py, written as data",
+  "images": "prep.py:images",
+  "layers": {
+   "room": {
+    "field": 0,
+    "post": [
+     {
+      "autocontrast": 0.4
+     },
+     {
+      "tone": 0.9
+     },
+     {
+      "rgb": true
+     }
+    ]
+   },
+   "aisle": {
+    "field": 1,
+    "pad": 80,
+    "post": [
+     {
+      "autocontrast": 0.3
+     }
+    ]
+   },
+   "slit_light": {
+    "snapshot": {
+     "hole": true,
+     "ss": 4
+    }
+   },
+   "shafts": {
+    "steps": [
+     {
+      "base": "slit_light"
+     },
+     {
+      "fx": "zoom_blur",
+      "at": {
+       "var": "vp"
+      },
+      "amount": 0.55,
+      "n": 36
+     }
+    ]
+   },
+   "leak_r": {
+    "steps": [
+     {
+      "base": "slit_light"
+     },
+     {
+      "fx": "streak",
+      "angle": 0,
+      "length": 420,
+      "n": 24,
+      "keep": 0
+     }
+    ]
+   },
+   "leak_l": {
+    "steps": [
+     {
+      "base": "slit_light"
+     },
+     {
+      "fx": "streak",
+      "angle": 180,
+      "length": 420,
+      "n": 24,
+      "keep": 0
+     }
+    ]
+   },
+   "spill": {
+    "steps": [
+     {
+      "base": "leak_r"
+     },
+     {
+      "screen": "leak_l"
+     }
+    ],
+    "post": [
+     {
+      "blur": 40
+     },
+     {
+      "gain": 2.2
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "let": {
+     "vp": {
+      "map": [
+       1,
+       [
+        1920,
+        2683
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "base": "aisle"
+   },
+   {
+    "seam": "clean",
+    "over": "room",
+    "mask": {
+     "invert": {
+      "hole": true,
+      "ss": 4
+     }
+    },
+    "shadow": 30,
+    "strength": 0.6,
+    "contact": 4,
+    "contact_strength": 0.7
+   },
+   {
+    "edge_shadow": {
+     "hole": true,
+     "ss": 4
+    },
+    "blur": 15,
+    "gain": 1.6,
+    "max": 205,
+    "color": [
+     6,
+     6,
+     10
+    ]
+   },
+   {
+    "screen": "shafts",
+    "amount": 0.5
+   },
+   {
+    "screen": "spill",
+    "amount": 1.0
+   },
+   {
+    "fx": "glow",
+    "at": {
+     "var": "vp"
+    },
+    "radius": 260,
+    "color": [
+     255,
+     226,
+     190
+    ],
+    "strength": 0.3
+   },
+   {
+    "fx": "bloom",
+    "threshold": 0.78,
+    "radius": 36,
+    "strength": 0.45
+   },
+   {
+    "fx": "punch",
+    "blacks": 0.05,
+    "gamma": 1.12,
+    "local": 0.7
+   },
+   {
+    "fx": "vignette",
+    "strength": 0.45
+   },
+   {
+    "grain": 5,
+    "seed": 33
+   }
+  ],
+  "crops": "layout"
+ }
+}

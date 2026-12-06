@@ -1,0 +1,151 @@
+{
+ "card": {
+  "type": "word",
+  "aim": "Momentum：一旦动起来，就带着自己往前冲",
+  "process": [
+   "静止的质量",
+   "被推动",
+   "冲出画面"
+  ],
+  "mood": "有力、快",
+  "energy": "wild"
+ },
+ "design": {
+  "id": "C",
+  "idea": "一束楔形的光从左下的石头里射出，斜穿过三块斜切的纸，越往右越亮，冲出右上角；整张图朝那个方向拖出速度",
+  "palette": {
+   "paper": "#ECE7DA",
+   "ink": "#121316",
+   "deep": "#1B2A6B",
+   "light": "#FBF6E6",
+   "accent": "#FF4F1F"
+  },
+  "layout": {
+   "type": "full"
+  },
+  "fields": [
+   {
+    "surface": "stone",
+    "color": "#3A3B3E"
+   },
+   {
+    "surface": "riso",
+    "color": "paper",
+    "ink": "deep",
+    "angle": 20,
+    "points": [
+     [
+      0.3,
+      0
+     ],
+     [
+      0.74,
+      0
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      0.06,
+      1
+     ]
+    ],
+    "edge": "clean"
+   },
+   {
+    "surface": "spots",
+    "color": "#101114",
+    "light": "#F0D9A0",
+    "count": 34,
+    "points": [
+     [
+      0.74,
+      0
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      0.5,
+      1
+     ]
+    ],
+    "edge": {
+     "type": "halftone",
+     "band": 260
+    }
+   }
+  ],
+  "forms": [
+   {
+    "shape": "wedge",
+    "tip": [
+     0.08,
+     0.95
+    ],
+    "to": [
+     1.15,
+     -0.08
+    ],
+    "spread": 13,
+    "states": [
+     {
+      "style": "ghost",
+      "color": "#000000",
+      "alpha": 0.5
+     },
+     {
+      "style": "solid",
+      "color": "light",
+      "alpha": 0.9
+     },
+     {
+      "style": "glow",
+      "color": "light",
+      "spread": 40,
+      "strength": 0.8
+     }
+    ]
+   }
+  ],
+  "accent": {
+   "at": [
+    0.585,
+    0.415
+   ],
+   "size": 0.02,
+   "shape": "square",
+   "rotate": -42
+  },
+  "fx": [
+   {
+    "fx": "zoom_blur",
+    "at": [
+     0.08,
+     0.95
+    ],
+    "amount": 0.1,
+    "keep": 0.72
+   },
+   {
+    "fx": "rays",
+    "at": [
+     0.95,
+     0.06
+    ],
+    "threshold": 0.72,
+    "amount": 0.5,
+    "strength": 0.5
+   },
+   {
+    "fx": "punch"
+   }
+  ]
+ }
+}

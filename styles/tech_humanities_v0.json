@@ -1,0 +1,19 @@
+{
+  "name": "tech_humanities_v0",
+  "note": "Provisional preset for the first end-to-end run; to be redesigned in the style phase.",
+  "paper": "#F1EDE4",
+  "ink": "#1E1D1B",
+  "accent": "#2F4BFF",
+  "paper_grain": 6,
+  "image_grain": 5,
+  "tone_amount": 0.85,
+  "keep_colour": "only the element that carries the meaning keeps its own colour; everything else is toned",
+  "shadow": [
+    10,
+    16,
+    18,
+    0.35
+  ],
+  "marks": "hairline frame ticks and one technical annotation in the accent colour",
+  "accent_point": "#F2B21B"
+}

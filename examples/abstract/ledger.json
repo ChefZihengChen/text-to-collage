@@ -1,0 +1,92 @@
+{
+ "card": {
+  "type": "news",
+  "aim": "十二个环节里，只有一个真正卡住了整条线",
+  "process": [
+   "都还是草稿",
+   "逐个落实",
+   "有一格不一样"
+  ],
+  "mood": "平实",
+  "energy": "calm"
+ },
+ "design": {
+  "id": "A",
+  "idea": "十二个方块排成三行，上半在亚麻底上只是斜线草稿，过了中线在年轮纹的纸上变成实心；只有一格是红的",
+  "palette": {
+   "paper": "#EFEBE1",
+   "ink": "#1A1A1A",
+   "deep": "#2E3A2F",
+   "light": "#F6F2E8",
+   "accent": "#C8372D"
+  },
+  "layout": {
+   "type": "bands",
+   "at": [
+    0.5
+   ]
+  },
+  "fields": [
+   {
+    "surface": "linen",
+    "color": "#D8D1C0"
+   },
+   {
+    "surface": "rings",
+    "ground": "paper",
+    "ink": "#6B5A48",
+    "center": [
+     0.82,
+     0.15
+    ],
+    "pitch": 34,
+    "edge": {
+     "type": "clean",
+     "shadow": 18
+    }
+   }
+  ],
+  "forms": [
+   {
+    "shape": "repeat",
+    "box": [
+     0.12,
+     0.16,
+     0.88,
+     0.84
+    ],
+    "cols": 4,
+    "rows": 3,
+    "skip": [
+     6
+    ],
+    "of": {
+     "shape": "rect",
+     "size": [
+      0.13,
+      0.13
+     ]
+    },
+    "states": [
+     {
+      "style": "hatch",
+      "color": "ink",
+      "pitch": 14
+     },
+     {
+      "style": "solid",
+      "color": "deep"
+     }
+    ]
+   }
+  ],
+  "accent": {
+   "at": [
+    0.595,
+    0.5
+   ],
+   "size": 0.065,
+   "shape": "square"
+  }
+ }
+}

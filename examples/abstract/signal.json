@@ -1,0 +1,90 @@
+{
+ "card": {
+  "type": "argument",
+  "aim": "信息多不等于看得清：要先滤掉噪声，才谈得上判断",
+  "process": [
+   "一片噪声",
+   "开始分得出轮廓",
+   "落到可以量的格子上"
+  ],
+  "mood": "冷静、讲理",
+  "energy": "calm"
+ },
+ "design": {
+  "id": "A",
+  "idea": "一条波从左到右穿过三种表面：在噪声里是碎的，在雾里成了虚线，落到方格纸上才是一条实线；橙点落在它第一次成形的地方",
+  "palette": {
+   "paper": "#EDE8DC",
+   "ink": "#161715",
+   "deep": "#1D2B4C",
+   "light": "#F2EEE3",
+   "accent": "#E4572E"
+  },
+  "layout": {
+   "type": "strips",
+   "at": [
+    0.36,
+    0.62
+   ]
+  },
+  "fields": [
+   {
+    "surface": "static",
+    "color": "#2A2B29"
+   },
+   {
+    "surface": "fog",
+    "color": "#1B1C1A",
+    "light": "#CFCABB",
+    "edge": "flush"
+   },
+   {
+    "surface": "grid",
+    "ground": "paper",
+    "ink": "ink",
+    "edge": {
+     "type": "torn"
+    }
+   }
+  ],
+  "forms": [
+   {
+    "shape": "wave",
+    "y": 0.52,
+    "amp": 0.15,
+    "length": 0.44,
+    "states": [
+     {
+      "style": "broken",
+      "color": "light",
+      "width": 16,
+      "keep": 0.5
+     },
+     {
+      "style": "dashed",
+      "color": "light",
+      "width": 12
+     },
+     {
+      "style": "solid",
+      "color": "deep",
+      "width": 16
+     }
+    ]
+   }
+  ],
+  "accent": {
+   "at": [
+    0.675,
+    0.432
+   ],
+   "size": 0.017
+  },
+  "fx": [
+   {
+    "fx": "vignette",
+    "strength": 0.25
+   }
+  ]
+ }
+}

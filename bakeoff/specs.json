@@ -1,0 +1,73 @@
+{
+  "budget_usd": 3.0,
+  "common_suffix": "Single isolated object, centered, the whole object visible with generous margin. Plain empty background. Photographic, even museum-catalogue lighting. No text, no logos, no emblems, no watermark, no people other than what is described.",
+  "specs": [
+    {
+      "id": "chip",
+      "role": "现代科技物件（公有领域里几乎没有）",
+      "prompt": "A bare silicon microchip die mounted on a small fragment of a green circuit board, seen from directly above."
+    },
+    {
+      "id": "server",
+      "role": "基础设施（企业、科技）",
+      "prompt": "A single rack-mounted server unit, three-quarter view from the front, a few cables hanging from the back."
+    },
+    {
+      "id": "hand",
+      "role": "人的元素，要能和老照片放在一起不违和",
+      "prompt": "An adult hand holding a fountain pen in the middle of signing, side view, in the style of a 1950s black-and-white press photograph with film grain. Only the hand, wrist and pen."
+    },
+    {
+      "id": "fiber",
+      "role": "抽象科技纹理",
+      "prompt": "A thick bundle of fiber-optic cables seen at an angle, the cut ends glowing with points of light."
+    },
+    {
+      "id": "lectern",
+      "role": "政治、企业场景物件",
+      "prompt": "A modern wooden lectern with two slim microphones, front three-quarter view, completely plain with no seal or emblem."
+    }
+  ],
+  "models": [
+    {
+      "id": "gpt-image-2.6",
+      "maker": "OpenAI (US)",
+      "endpoint": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "est_usd": 0.21,
+      "transparent": true,
+      "params": {"image_size": "square_hd", "quality": "high", "background": "transparent", "output_format": "png", "num_images": 1}
+    },
+    {
+      "id": "mai-image-2.7",
+      "maker": "Microsoft (US)",
+      "endpoint": "microsoft/mai-image-2.7/text-to-image",
+      "est_usd": 0.035,
+      "transparent": true,
+      "params": {"image_size": "square_hd", "resolution": "1K", "background": "transparent", "output_format": "png"}
+    },
+    {
+      "id": "seedream-5.5",
+      "maker": "ByteDance (CN)",
+      "endpoint": "bytedance/seedream/v5.5/text-to-image",
+      "est_usd": 0.03,
+      "transparent": true,
+      "params": {"image_size": "square_hd", "background": "transparent", "output_format": "png", "num_images": 1, "watermark": false}
+    },
+    {
+      "id": "flux-3.1",
+      "maker": "Black Forest Labs (DE)",
+      "endpoint": "blackforestlabs/flux-3.1/text-to-image",
+      "est_usd": 0.03,
+      "transparent": false,
+      "params": {"aspect_ratio": "1:1", "resolution": "1k", "output_format": "png"}
+    },
+    {
+      "id": "qwen-image-3",
+      "maker": "Alibaba (CN)",
+      "endpoint": "alibaba/qwen-image-3/text-to-image",
+      "est_usd": 0.04,
+      "transparent": false,
+      "params": {"image_size": "square_hd", "output_format": "png", "num_images": 1, "enable_prompt_expansion": false, "seed": 7}
+    }
+  ]
+}

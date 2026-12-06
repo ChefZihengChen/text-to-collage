@@ -1,0 +1,12 @@
+.env
+work/
+__pycache__/
+*.pyc
+.DS_Store
+bakeoff/out/
+# local test material and the owner's own notes: not part of the tool
+eval/inputs/
+eval/accepted/
+eval/teach/
+eval/results/
+spec/decisions.md
