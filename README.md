@@ -9,7 +9,7 @@ Turn a piece of text into an abstract collage cover. (English summary below.)
 - 一页报告（文字在左、图在右，用时、清晰度检查结果）；
 - 素材出处（用了真实素材时）。
 
-画面用两种素材：程序画出来的印刷质感的表面（纸、方格纸、等高线、雪花、雾面、星空、磁力线、细胞、光斑、粗石……），和开放素材库里的真实图片（只用公有领域、CC0、CC BY）。每段文字用多少画的、多少真的，由 Agent 先判断（全部程序画 / 两种混用 / 以真实素材为主），三个方案分开试，看了预览再挑。一个大的形穿过各块，每到一块换一种状态。不接任何图像生成模型，不需要 API key。
+Agent 像做拼贴的人那样做：先读懂文字，出去翻素材（三家艺术馆藏和两个图库里的公有领域、CC0、CC BY 图片），把翻到的摊开看，再决定这张图用什么做、怎么摆。手上有两类东西：开放素材库里的真实图片（油画、版画、老照片、器物、今天的照片），和程序画出来的印刷质感的表面（纸、方格纸、等高线、雾面、星空、实色卡纸……）；再加平涂的几何形、光和运动。用多少真的、多少画的，每张图看着素材定。不接任何图像生成模型，不需要 API key。
 
 ## 安装
 
@@ -72,7 +72,7 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 
 | 位置 | 是什么 |
 |---|---|
-| `collage/make.py` | 快流程：三张工单（方案、挑素材、挑图），出一张图 |
+| `collage/make.py` | 快流程：三张工单（读和找、看和做、退后看），出一张图 |
 | `collage/abstract/` | 画图：表面（`surfaces.py`）、合成（`compose.py`）、清晰度检查（`quality.py`） |
 | `collage/tickets/` | 程序交给 Agent 的工单 |
 | `docs/ABSTRACT.md` | 设计语言：怎么想、设计怎么写 |
@@ -82,11 +82,11 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 
 ## English
 
-**What it does.** Give it a word, a tagline, a post or a full article. A coding agent reads the text, judges the material mix (surfaces drawn by the program, real pictures from open collections, or both), writes three designs with different mixes, looks at the previews and picks one; the program draws a 2400×2400 master plus five platform sizes (each drawn on its own, never cropped), a report page and credits. No image-generation model, no API key.
+**What it does.** Give it a word, a tagline, a post or a full article. A coding agent reads the text, gathers material from open collections (three art museums and two image libraries), looks at what it found, composes three designs from it together with surfaces drawn by the program, looks at the previews and picks one; the program draws a 2400×2400 master plus five platform sizes (each drawn on its own, never cropped), a report page and credits. No image-generation model, no API key.
 
 **Install.** Python 3.10+, then `python3 -m pip install -r requirements.txt`. Run `python3 -m collage.make demo` to draw the four bundled examples and check the install.
 
-**Use.** Open the folder in Claude Code and say "make a cover for this text: …". The bundled skill (`.claude/skills/collage-cover/`) drives the three-ticket flow (designs, material picks, final pick) in under 8 minutes. Other agents start from `AGENTS.md`. Without an agent, write a design by hand (see `docs/ABSTRACT.md`, in Chinese) and run `python3 -m collage.make render <design.json>`.
+**Use.** Open the folder in Claude Code and say "make a cover for this text: …". The bundled skill (`.claude/skills/collage-cover/`) drives the three-ticket flow (read and gather, look and compose, step back and pick) in under 8 minutes. Other agents start from `AGENTS.md`. Without an agent, write a design by hand (see `docs/ABSTRACT.md`, in Chinese) and run `python3 -m collage.make render <design.json>`.
 
 **What is checked.** Pixel size, source resolution of any real material, large blurred areas (more than 6% of the picture with shapes but no detail fails), repeatability, and licences (public domain, CC0, CC BY only). Taste is left to the agent and to you.
 

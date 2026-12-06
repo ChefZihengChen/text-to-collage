@@ -49,14 +49,14 @@ def _paced(url, timeout):
             _LAST[host] = time.time()
 
 
-def download(url, timeout=60):
+def download(url, timeout=60, waits=(0, 4, 9)):
     """the file at url. Wikimedia refuses bursts and often full originals to scripts (HTTP 429 / 403): its
     3840 px rendering is asked first (enough for a 2400 px canvas), requests to it keep a distance, and a
     refusal is retried after a wait."""
     url = url.split("?utm_")[0]
     alt = _wikimedia_thumb(url) if "/commons/thumb/" not in url else None
     last = None
-    for k, wait in enumerate((0, 4, 9)):
+    for k, wait in enumerate(waits):
         time.sleep(wait)
         for u in ([alt] if alt else []) + [url]:
             try:

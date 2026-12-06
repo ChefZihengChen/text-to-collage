@@ -15,7 +15,7 @@ SS = 2                       # supersampling of shape masks
 PALETTE = {"paper": "#EFEBE1", "ink": "#161715", "deep": "#1F2A44", "mid": "#8A93A6", "light": "#F4F1E8", "accent": "#E4572E"}
 SIZES = {"square_1x1": (2400, 2400), "link_1.91x1": (2400, 1257), "x_16x9": (2400, 1350), "portrait_4x5": (1920, 2400),
          "xhs_3x4": (1800, 2400), "wechat_2.35x1": (2400, 1021)}
-FIELD_KEYS = ("box", "edge", "shape", "rotate", "glass", "name", "points", "query", "sources", "pick", "says")
+FIELD_KEYS = ("box", "edge", "shape", "rotate", "glass", "name", "points", "query", "sources", "pick", "says", "from", "_cand")
 COLOR_KEYS = ("color", "ink", "light", "dust", "vein", "fill", "tint")
 
 
