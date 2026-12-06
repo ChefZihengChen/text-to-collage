@@ -119,6 +119,17 @@ def _smooth(pts, per=24):
     return np.vstack(out + [p[-1:]])
 
 
+def _scaled(of, k):
+    """one small shape, k times its size."""
+    of = dict(of)
+    for key in ("r", "radius", "amp", "width"):
+        if key in of:
+            of[key] = of[key] * k
+    if "size" in of:
+        of["size"] = [of["size"][0] * k, of["size"][1] * k]
+    return of
+
+
 def polylines(shape, W, H):
     """a shape as a list of (points px, closed)."""
     Smin = min(W, H)
@@ -182,15 +193,28 @@ def polylines(shape, W, H):
         skip = set(shape.get("skip") or [])
         only = set(shape["only"]) if shape.get("only") is not None else None
         of = dict(shape.get("of") or {"shape": "circle", "r": 0.04})
+        jit, sc = float(shape.get("jitter", 0)), shape.get("scale")          # some disorder: each one off its place, each its own size
+        rng = np.random.default_rng(int(shape.get("seed", 7)))
         out = []
         for j in range(rows):
             for i in range(cols):
                 n = j * cols + i
+                dx, dy, k_ = rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(0, 1)      # drawn for every cell, so skipping one moves no other
                 if n in skip or (only is not None and n not in only):
                     continue
                 fx_ = (i + 0.5 + (0.5 if shape.get("stagger") and j % 2 else 0)) / (cols + (0.5 if shape.get("stagger") else 0))
-                of["at"] = [x0 + (x1 - x0) * fx_, y0 + (y1 - y0) * (j + 0.5) / rows]
-                out += polylines(of, W, H)
+                one = _scaled(of, sc[0] + (sc[1] - sc[0]) * k_) if sc else dict(of)
+                one["at"] = [x0 + (x1 - x0) * (fx_ + jit * dx / cols), y0 + (y1 - y0) * (j + 0.5 + jit * dy) / rows]
+                out += polylines(one, W, H)
+        return out
+    if k == "group":                                     # the same small shape placed by hand: [x, y] or [x, y, size ×] or [x, y, size ×, turn°]
+        out = []
+        for a in shape.get("at") or []:
+            one = _scaled(shape.get("of") or {"shape": "circle", "r": 0.04}, a[2] if len(a) > 2 else 1)
+            one["at"] = [a[0], a[1]]
+            if len(a) > 3:
+                one["rotate"] = one.get("rotate", 0) + a[3]
+            out += polylines(one, W, H)
         return out
     if k == "trail":                                     # a rectangle caught in steps on its way from one sheet to another
         def rect(e):                                     # the steps turn, move and shrink together, so their centres lie on a logarithmic spiral
@@ -209,7 +233,7 @@ def polylines(shape, W, H):
             pts = [c + complex(dx, dy) * cmath.exp(1j * r) for dx, dy in ((-w, -h), (w, -h), (w, h), (-w, h))]
             out.append((np.array([[q.real, q.imag] for q in pts]), True))
         return out
-    raise ValueError(f"不认识的形 {k!r}，可用：circle arc rect band wedge wave spiral path polygon repeat trail")
+    raise ValueError(f"不认识的形 {k!r}，可用：circle arc rect band wedge wave spiral path polygon repeat group trail")
 
 
 def _dash(pts, on, off):

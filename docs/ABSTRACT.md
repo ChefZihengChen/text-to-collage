@@ -148,14 +148,15 @@
 |---|---|
 | `circle` | `at`, `r` |
 | `arc` | `at`, `r`, `from`, `to`（角度，0 在右，顺时针） |
-| `rect` | `at`, `size: [w, h]`, `radius`, `rotate` |
+| `rect` | `at`, `size: [w, h]`, `radius`, `rotate`（`radius` 写到短边的一半，就是两头半圆、中间长方的条） |
 | `band` | 一条直带：`from`, `to`, `width` |
 | `wedge` | 一束：`tip`（尖端）, `to`（朝哪去）, `spread`（张角，度） |
 | `wave` | `y`, `amp`, `length`（波长，画面宽的几分之几）, `x: [0, 1]`, `phase` |
 | `spiral` | 黄金螺旋：`at`, `r`, `turns`, `dir`, `rotate` |
 | `path` | 一条平滑的线：`points` |
 | `polygon` | `points` |
-| `repeat` | 一排相同的小形：`box`, `cols`, `rows`, `of: {一个形}`, `skip: [第几个不画]`, `stagger` |
+| `repeat` | 成排的相同小形：`box`, `cols`, `rows`, `of: {一个形}`, `skip: [第几个不画]`, `stagger`；`"jitter": 0.6` 让每个偏离自己的格子一点，`"scale": [0.7, 1.4]` 让大小不一（不那么整齐） |
+| `group` | 同一个小形，一个一个亲手摆：`of: {一个形}`，`at: [[x, y], [x, y, 大小的倍数], [x, y, 倍数, 转的角度], …]`。要疏密不匀、有的叠在一起、有的压在分界上时用它 |
 | `trail` | 过渡框：一块长方形从一处挪到另一处，中间几步的线框。`from`、`to` 写两块的序号（从 0 数），`count` 是中间几步。每一步转一点、挪一点、缩一点，几步的中心落在一条螺旋上；两块大小差得越多、转得越多，螺旋越明显（转 90° 缩到 0.62 倍就是黄金螺旋的比例，转 20° 约缩到 0.9 倍）。用 `outline`，线要细 |
 
 `states`：按 fields 的顺序，每块一个状态；某一块不想画写 `{"style": "none"}`。

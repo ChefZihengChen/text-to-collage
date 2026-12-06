@@ -32,7 +32,7 @@ MAX_MORE = 1                  # extra rounds of searching the Agent may ask for 
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
-SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "trail")
+SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "group", "trail")
 STYLES = ("solid", "outline", "dashed", "dotted", "ghost", "hatch", "glow", "broken", "emboss", "cut", "none")
 EDGES = ("clean", "flush", "torn", "reeded", "halftone", "warp")
 MIX_ZH = {"drawn": "全部程序画", "mixed": "真实素材和程序画的表面混用", "found": "以真实素材为主"}
@@ -207,7 +207,7 @@ def _geom(d):
     for fm in d.get("forms") or []:
         for k in ("at", "from", "to", "tip", "box"):
             if isinstance(fm.get(k), list):
-                out += fm[k]
+                out += [v for x in fm[k] for v in (x if isinstance(x, list) else [x])]
             elif isinstance(fm.get(k), dict):
                 out += list(fm[k].get("box") or [])
         out += [v for p in fm.get("points") or [] for v in p]
