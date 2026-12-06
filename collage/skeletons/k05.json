@@ -1,0 +1,106 @@
+{
+ "id": "k05",
+ "name": "一张图，被光和运动卷走",
+ "says": "一股力：势头、冲破、被吸进去。给有力量的文字。",
+ "roles": [
+  "一张结实的图（机车库、厂房、人群、海），占满画面。",
+  "一个偏心的中心：光、空洞或一个平涂的圆；整张图朝它去。"
+ ],
+ "accent": "不另加点睛色，最亮（或最黑）的中心就是。",
+ "ways": [
+  "整张图绕着偏心的一点旋进去，中心发光。",
+  "从图里的灭点向外冲的速度感，中心只是一个小亮点。",
+  "一个巨大的平涂黑圆压在图上，图的纹理绕着它流。",
+  "上下两半、两种颜色的同一股流。"
+ ],
+ "care": "只给情绪强的文字。模糊面积不能大，清晰度检查会拦。",
+ "how": "一块 `photo` 占满；`fx` 用 `swirl`、`rays`、`zoom_blur`（留 `keep`）加 `glow`；中心也可以是一个 `circle` 形（`solid` 或 `glow`）。",
+ "labels": {
+  "A": [
+   0.14,
+   0.88
+  ]
+ },
+ "sketch": {
+  "palette": {
+   "paper": "#F7F4EC",
+   "ink": "#1B1B1A",
+   "deep": "#22364B",
+   "light": "#FFFFFF",
+   "accent": "#F2B21B"
+  },
+  "layout": {
+   "type": "full"
+  },
+  "fields": [
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#6F7780",
+    "ink": "#59616A",
+    "pitch": 26,
+    "angle": 135,
+    "weight": 9
+   }
+  ],
+  "forms": [
+   {
+    "shape": "spiral",
+    "at": [
+     0.66,
+     0.32
+    ],
+    "r": 1.05,
+    "turns": 1.25,
+    "rotate": 0,
+    "state": {
+     "style": "outline",
+     "color": "light",
+     "width": 6
+    }
+   },
+   {
+    "shape": "spiral",
+    "at": [
+     0.66,
+     0.32
+    ],
+    "r": 1.05,
+    "turns": 1.25,
+    "rotate": 120,
+    "state": {
+     "style": "outline",
+     "color": "light",
+     "width": 6
+    }
+   },
+   {
+    "shape": "spiral",
+    "at": [
+     0.66,
+     0.32
+    ],
+    "r": 1.05,
+    "turns": 1.25,
+    "rotate": 240,
+    "state": {
+     "style": "outline",
+     "color": "light",
+     "width": 6
+    }
+   }
+  ],
+  "fx": [
+   {
+    "fx": "glow",
+    "at": [
+     0.66,
+     0.32
+    ],
+    "radius": 420,
+    "color": "light",
+    "strength": 0.95
+   }
+  ]
+ }
+}

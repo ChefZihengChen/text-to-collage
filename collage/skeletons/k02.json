@@ -1,0 +1,211 @@
+{
+ "id": "k02",
+ "name": "一堆 → 一个",
+ "says": "从很多里提炼出一个；一件事怎么收拢到一个结果上。",
+ "roles": [
+  "「一堆」：很多同类的东西，满、密，特写。",
+  "「一个」：被挑出来的那一个，大、单独。",
+  "收拢：从多到一的那个动作（几条线、一束光、越来越少的质地）。"
+ ],
+ "accent": "点睛色在收拢的那一点，一条线从这里接到那「一个」上。",
+ "ways": [
+  "一侧是满幅的一堆，中间一条过渡带，另一侧是一个放大到出画的圆窗。",
+  "一堆占满整张，其中一个被圆窗放大，压在上面。",
+  "上面一堆，往下越来越少，最下面只剩一个，四周留白。",
+  "反过来：一个在中心，向外散成一堆。"
+ ],
+ "care": "「一个」要原图够大的素材，否则放大会糊。",
+ "how": "「一堆」和过渡带用 `strips`；「一个」是压在最上面的一块 `\"shape\": \"circle\"`，`box` 可以伸出画面；收拢的线用几条 `path`，或一个 `wedge`。",
+ "labels": {
+  "A": [
+   0.15,
+   0.9
+  ],
+  "B": [
+   0.46,
+   0.9
+  ],
+  "C": [
+   0.86,
+   0.5
+  ]
+ },
+ "sketch": {
+  "palette": {
+   "paper": "#F7F4EC",
+   "ink": "#1B1B1A",
+   "deep": "#22364B",
+   "light": "#FFFFFF",
+   "accent": "#F2B21B"
+  },
+  "layout": {
+   "type": "strips",
+   "at": [
+    0.3,
+    0.62
+   ]
+  },
+  "fields": [
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#A9AEB3",
+    "ink": "#8A9097",
+    "pitch": 26,
+    "angle": 45,
+    "weight": 9
+   },
+   {
+    "surface": "fog",
+    "color": "#2A2C2E",
+    "light": "#C9C6BC",
+    "edge": "flush"
+   },
+   {
+    "surface": "card",
+    "color": "ink"
+   },
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#6F7780",
+    "ink": "#59616A",
+    "pitch": 26,
+    "angle": 135,
+    "weight": 9,
+    "box": [
+     0.64,
+     0.16,
+     1.32,
+     0.84
+    ],
+    "shape": "circle"
+   }
+  ],
+  "forms": [
+   {
+    "shape": "path",
+    "points": [
+     [
+      0.3,
+      0.14
+     ],
+     [
+      0.62,
+      0.5
+     ]
+    ],
+    "states": [
+     {
+      "style": "none"
+     },
+     {
+      "style": "solid",
+      "color": "light",
+      "width": 4
+     },
+     {
+      "style": "none"
+     },
+     {
+      "style": "none"
+     }
+    ]
+   },
+   {
+    "shape": "path",
+    "points": [
+     [
+      0.3,
+      0.38
+     ],
+     [
+      0.62,
+      0.5
+     ]
+    ],
+    "states": [
+     {
+      "style": "none"
+     },
+     {
+      "style": "solid",
+      "color": "light",
+      "width": 4
+     },
+     {
+      "style": "none"
+     },
+     {
+      "style": "none"
+     }
+    ]
+   },
+   {
+    "shape": "path",
+    "points": [
+     [
+      0.3,
+      0.62
+     ],
+     [
+      0.62,
+      0.5
+     ]
+    ],
+    "states": [
+     {
+      "style": "none"
+     },
+     {
+      "style": "solid",
+      "color": "light",
+      "width": 4
+     },
+     {
+      "style": "none"
+     },
+     {
+      "style": "none"
+     }
+    ]
+   },
+   {
+    "shape": "path",
+    "points": [
+     [
+      0.3,
+      0.86
+     ],
+     [
+      0.62,
+      0.5
+     ]
+    ],
+    "states": [
+     {
+      "style": "none"
+     },
+     {
+      "style": "solid",
+      "color": "light",
+      "width": 4
+     },
+     {
+      "style": "none"
+     },
+     {
+      "style": "none"
+     }
+    ]
+   }
+  ],
+  "accent": {
+   "at": [
+    0.62,
+    0.5
+   ],
+   "size": 0.022
+  }
+ }
+}

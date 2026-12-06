@@ -1,14 +1,16 @@
-"""The fast flow: one abstract collage from a text, in two tickets (docs/ABSTRACT.md).
+"""The fast flow: one abstract collage from a text, in three tickets (docs/ABSTRACT.md).
 
   python3 -m collage.make start <text file> [--id name]      (or: start --text "..." --id name)
   python3 -m collage.make next <name>                         check what the Agent wrote, do the next step
   python3 -m collage.make status <name>
   python3 -m collage.make render <design.json> [--out dir]    draw a design directly, no Agent (all sizes)
   python3 -m collage.make demo                                draw the bundled examples: checks the install
+  python3 -m collage.make skeletons                           rebuild docs/COMPOSITIONS.md and docs/compositions.jpg
   python3 -m collage.make gate                                the "done" hook
 
-Three tickets, in the order someone making a collage works: read the text and say what to look for; look at
-what the open collections gave and compose three designs from it; step back, look at the previews, pick one.
+Three tickets, in the order someone making a collage works: read the text, choose a rough composition from the
+library (collage/skeletons/, chosen by the relation the text is about) and say what to look for; look at what
+the open collections gave and make ONE picture on that composition; step back, look at it, revise at most twice.
 The Agent decides everything about the picture; the program searches, draws, checks what can be measured
 (sizes, sharpness, licences, the countable rules) and writes the report.
 """
@@ -21,12 +23,13 @@ from .abstract import compose as C, quality as Q, surfaces as S
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"
 TICKETS = pathlib.Path(__file__).resolve().parent / "tickets"
+SKEL = pathlib.Path(__file__).resolve().parent / "skeletons"
 ACTIVE = WORK / ".active_make"
 LIMIT_MIN = 8                 # one picture should take no longer than this
 PREVIEW = 1000
 MAX_FIX = 3                   # tries at one step before the run stops and says why
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
-IDS = ("A", "B", "C")
+MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
 SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat")
@@ -67,6 +70,11 @@ class Run:
         return str(pathlib.Path(p).relative_to(ROOT)) if str(p).startswith(str(ROOT)) else str(p)
 
 
+def skeletons():
+    """the composition library: {id: skeleton}. One file per skeleton; adding a file adds a skeleton."""
+    return {x["id"]: x for x in (json.loads(f.read_text()) for f in sorted(SKEL.glob("k*.json")))}
+
+
 def ticket(name, **vars):
     t = (TICKETS / name).read_text()
     for k, v in vars.items():
@@ -79,18 +87,15 @@ def ticket(name, **vars):
 def check_card(card):
     P = []
     if not isinstance(card, dict):
-        return ["designs.json 里要有 card（一个对象）"]
+        return ["brief.json 里要有 card（一个对象）"]
     for k, hint in (("type", "argument / news / word 三选一"), ("aim", "一句话：画面对准原文的哪一点"),
-                    ("process", "这一点里的那件事，拆成 2–4 个状态"), ("mood", "原文的语气"), ("energy", "calm / tense / wild")):
+                    ("relation", "这一点里的关系，一句话：什么和什么，谁在变、怎么变"), ("mood", "原文的语气"), ("energy", "calm / tense / wild")):
         if not str(card.get(k, "")).strip():
             P.append(f"card.{k} 没写（{hint}）")
     if card.get("type") and card["type"] not in ("argument", "news", "word"):
         P.append("card.type 只能是 argument（有论点）、news（资讯）、word（单字或口号）")
     if card.get("energy") and card["energy"] not in ENERGY:
         P.append("card.energy 只能是 calm、tense、wild")
-    st = card.get("process")
-    if isinstance(st, list) and not 2 <= len(st) <= 4:
-        P.append("card.process 拆成 2–4 个状态")
     return P
 
 
@@ -106,6 +111,11 @@ def mix_of(d):
 
 def check_brief(brief):
     P = check_card(brief.get("card"))
+    lib, sk = skeletons(), brief.get("skeleton")
+    if not isinstance(sk, dict) or sk.get("id") not in lib:
+        P.append("skeleton.id 写构图库里的一个编号（" + " ".join(lib) + "，见 docs/COMPOSITIONS.md）")
+    elif not str(sk.get("why", "")).strip():
+        P.append("skeleton.why 没写：这个骨架说的关系，和 card.relation 那句怎么对上；哪里不贴切也照实写")
     S_ = brief.get("searches")
     if not isinstance(S_, list) or not 4 <= len(S_) <= 12:
         return P + ["searches 写 4–12 条：你想摊开来看的素材，每条 {\"id\": \"s1\", \"query\": \"英文检索词\", \"why\": \"为什么想看它\"}"]
@@ -122,14 +132,17 @@ def check_design(d, card, searched=None):
     """what can be told from the design alone; returns (problems, reminders)."""
     P, R = [], []
     did = d.get("id", "?")
-    for k in ("idea", "palette", "fields", "forms"):
+    for k in ("idea", "palette", "fields"):
         if not d.get(k):
             P.append(f"{did}：缺 {k}")
+    if not isinstance(d.get("forms") or [], list):
+        P.append(f"{did}：forms 写成一个列表（没有形就写 []）")
     if P:
         return P, R
+    d["forms"] = d.get("forms") or []
     F = d["fields"]
-    if not 2 <= len(F) <= 5:
-        P.append(f"{did}：要 2–5 块（现在 {len(F)} 块）。拼贴至少两块不同的东西，最多五块")
+    if not 1 <= len(F) <= 6:
+        P.append(f"{did}：要 1–6 块（现在 {len(F)} 块）。块再多画面就碎了")
     kinds = []
     for i, f in enumerate(F):
         s = f.get("surface")
@@ -157,8 +170,8 @@ def check_design(d, card, searched=None):
         for st in sts + ([fm["state"]] if fm.get("state") else []):
             if st and st.get("style", "solid") not in STYLES:
                 P.append(f"{did} 第 {k} 个形：不认识的状态 {st.get('style')!r}，可用：{' '.join(STYLES)}")
-    if len(d["forms"]) > 3:
-        P.append(f"{did}：形最多 3 个（现在 {len(d['forms'])} 个）。一个大的形为主，别的只做陪衬")
+    if len(d["forms"]) > 4:
+        P.append(f"{did}：形最多 4 个（现在 {len(d['forms'])} 个）。再多就成了密密麻麻的小记号")
     acc = d.get("accent")
     if isinstance(acc, list):
         P.append(f"{did}：点睛色只能有一处（accent 写成一个对象，不是列表）")
@@ -177,26 +190,38 @@ def check_rendered(d, info, img):
     P, R = [], []
     did = d["id"]
     forms = info.get("forms") or []
-    if forms:
+    if forms and not real_count(d):                                   # no real picture carries it: is anything big enough to read?
         m = forms[0]
         if not (m["bleeds"] or max(m["span"]) >= 0.4):
-            P.append(f"{did}：主形太小（占画面宽 {m['span'][0]}、高 {m['span'][1]}）。主形要占画面 40% 以上，或者出血到画面外")
-        if len(m["fields"]) < 2:
-            R.append(f"{did}：主形只落在一块里。让它穿过至少两块，每块换一种状态，才看得出变化")
+            R.append(f"{did}：没有真实素材，第一个形也只占画面宽 {m['span'][0]}、高 {m['span'][1]}。缩成手机上一小块时，看看还认不认得出东西")
     for p in Q.check(img, info, final=False):
         P.append(f"{did}：{p}")
     return P, R
 
 
-def check_variety(designs, card):
-    P = []
-    lay = [json.dumps([(d.get("layout") or {}).get("type", "full"), [bool(f.get("points") or f.get("box")) for f in d["fields"]]]) for d in designs]
-    main = [d["forms"][0].get("shape") for d in designs]
-    if len(set(lay)) == 1 and (designs[0].get("layout") or {}).get("type", "full") != "full":
-        P.append("三个方案的分块方式一样。至少一个换一种分法（竖条、横带、四格、叠纸、斜切、圆窗）")
-    if len(set(main)) == 1:
-        P.append(f"三个方案的主形都是 {main[0]}。三个方案要是三种不同的画法，至少换一个主形")
-    return P
+def _geom(d):
+    """every position a design fixes, as one list of numbers."""
+    out = list((d.get("layout") or {}).get("at") or [])
+    for f in d.get("fields") or []:
+        out += list(f.get("box") or []) + [v for p in f.get("points") or [] for v in p]
+    for fm in d.get("forms") or []:
+        for k in ("at", "from", "to", "tip", "box"):
+            if isinstance(fm.get(k), list):
+                out += fm[k]
+        out += [v for p in fm.get("points") or [] for v in p]
+    out += list((d.get("accent") or {}).get("at") or [])
+    return [float(x) for x in out if isinstance(x, (int, float))]
+
+
+def same_as_sketch(d, sk):
+    """a skeleton is a prototype: roles, not positions. True when the design repeats the sketch's own positions
+    (same number of them, none moved by more than 4% of the picture)."""
+    a, b = _geom(d), _geom(sk["sketch"])
+    return bool(a) and len(a) == len(b) and max(abs(x - y) for x, y in zip(a, b)) < 0.04
+
+
+COPIED = ("分块和形的位置和构图库里的示意图几乎一样。骨架是原型，不是成品的构图：它只定每个位置的角色。"
+          "看着你挑的素材重新定：分界切在素材的哪条线上、形从哪里走到哪里、各块多大，让这张图有它自己的摆法")
 
 
 # ---------- real materials ----------
@@ -328,15 +353,21 @@ def draw(d, size, root, info=None):
     return C.render(d, size, root=root, info=info)
 
 
-def preview_sheet(run, designs, imgs):
-    cell, pad, top = 620, 16, 44
-    sh = Image.new("RGB", (len(imgs) * (cell + pad) + pad, cell + top + pad), "#F3F1EC")
+def look_sheet(run, d, main):
+    """what the Agent steps back to look at: the square picture, and beside it the same design at phone size,
+    as a wide card and as a tall one (each drawn on its own)."""
+    pad, side = 16, 480
+    wide = draw(d, (960, 503), run.dir).resize((side, 251), Image.LANCZOS)
+    tall = draw(d, (600, 800), run.dir).resize((300, 400), Image.LANCZOS)
+    sh = Image.new("RGB", (PREVIEW + side + 3 * pad, PREVIEW + 2 * pad), "#F3F1EC")
     dr = ImageDraw.Draw(sh)
-    for k, (d, im) in enumerate(zip(designs, imgs)):
-        x = pad + k * (cell + pad)
-        sh.paste(im.resize((cell, cell), Image.LANCZOS), (x, top))
-        dr.text((x + 2, 14), f"{d['id']}", fill="black", font=_font(22))
-    sh.save(run.dir / "previews.jpg", quality=88)
+    sh.paste(main, (pad, pad))
+    x, y = PREVIEW + 2 * pad, pad
+    for label, im in (("phone", main.resize((200, 200), Image.LANCZOS)), ("1.91:1", wide), ("3:4", tall)):
+        dr.text((x, y), label, fill="#555", font=_font(18))
+        sh.paste(im, (x, y + 26))
+        y += im.height + 26 + 22
+    sh.save(run.dir / "look.jpg", quality=88)
 
 
 def _font(size):
@@ -377,7 +408,7 @@ LABELS = {"square_1x1": "正方形 1:1", "link_1.91x1": "链接卡片 1.91:1", "
           "xhs_3x4": "小红书 3:4", "wechat_2.35x1": "公众号头图 2.35:1"}
 
 
-def report_html(run, d, card, rep, cr, text, pick):
+def report_html(run, d, card, rep, cr, text):
     e = lambda x: html.escape(str(x))
     mins = run.minutes()
     blur = rep["square_1x1"]["blur_share"]
@@ -385,10 +416,16 @@ def report_html(run, d, card, rep, cr, text, pick):
                    for n in C.SIZES if n != "square_1x1")
     crs = "".join(f"<li>第 {c['field']} 块：{e(c['title'])}，{e(c['author'] or c['credit'])}，{e(c['licence'])}，<a href='{e(c['page'])}'>原页面</a></li>" for c in cr) \
         or "<li>全部由程序画出，没有用别人的素材。</li>"
-    mat = run.state.get("material") or {}
+    mat, sk, looks = run.state.get("material") or {}, run.state.get("skeleton") or {}, run.state.get("looks") or []
     nreal, share = real_count(d), rep["square_1x1"].get("real_share", 0)
     mixline = (f"{MIX_ZH[mix_of(d)]}：真实素材 {nreal} 块，占画面约 {round(share * 100)}%，其余由程序画出"
                if nreal else "全部程序画：没有用真实素材")
+    skline = f"{sk.get('id', '')} {sk.get('name', '')}：{sk.get('why', '')}"
+    if sk.get("changed"):
+        skline += f"（原先选的是 {sk.get('first', '')}，看完素材换的：{sk['changed']}）"
+    nrev = run.state.get("revised", 0)
+    lookline = "；".join(f"第 {k + 1} 次看：{x.get('seen', '')}（{x.get('why', '')}）" for k, x in enumerate(looks))
+    first = f'<figure><img src="first.jpg"><figcaption>改之前的第一版</figcaption></figure>' if nrev and (run.dir / "out" / "first.jpg").exists() else ""
     page = f"""<!doctype html><meta charset="utf-8"><title>{e(run.name)}</title>
 <style>body{{font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;margin:0;background:#f4f2ed;color:#1b1b1a}}
 main{{max-width:1240px;margin:0 auto;padding:36px 28px 80px}}h1{{font-size:22px;margin:0 0 20px}}h2{{font-size:16px;margin:34px 0 10px}}
@@ -396,15 +433,20 @@ main{{max-width:1240px;margin:0 auto;padding:36px 28px 80px}}h1{{font-size:22px;
 .text{{white-space:pre-wrap;background:#fff;padding:20px 22px;border-radius:6px;max-height:720px;overflow:auto;font-size:15px}}
 img{{max-width:100%;display:block;border-radius:4px}}table{{border-collapse:collapse}}td{{padding:4px 18px 4px 0;vertical-align:top}}
 .sizes{{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-items:end}}figure{{margin:0}}figcaption{{font-size:13px;color:#666;margin-top:6px}}
+.sk{{display:flex;gap:18px;align-items:flex-start;margin-top:12px}}.sk figure{{width:220px;flex:none}}
 .ok{{color:#1c6b3a}}.no{{color:#a8321e}}@media(max-width:800px){{.two{{grid-template-columns:1fr}}}}</style><main>
 <h1>{e(run.name)}</h1>
 <div class="two"><div><h2 style="margin-top:0">文字</h2><div class="text">{e(text)}</div></div>
 <div><h2 style="margin-top:0">拼贴</h2><img src="master.png"></div></div>
 <h2>这张图画的是什么</h2>
-<table><tr><td>对准原文的</td><td>{e(card.get('aim',''))}</td></tr><tr><td>这件事的状态</td><td>{e(' → '.join(card['process']) if isinstance(card.get('process'), list) else card.get('process',''))}</td></tr>
+<table><tr><td>对准原文的</td><td>{e(card.get('aim',''))}</td></tr><tr><td>这一点里的关系</td><td>{e(card.get('relation',''))}</td></tr>
+<tr><td>构图骨架</td><td>{e(skline)}</td></tr>
+<tr><td>骨架怎么跟着素材调</td><td>{e(sk.get('fit', ''))}</td></tr>
 <tr><td>看完素材后的判断</td><td>{e(mat.get('why', ''))}</td></tr>
 <tr><td>这张图的素材</td><td>{e(mixline)}</td></tr>
-<tr><td>画法（方案 {e(d['id'])}）</td><td>{e(d.get('idea',''))}</td></tr><tr><td>为什么选它</td><td>{e(pick.get('why',''))}</td></tr></table>
+<tr><td>画法</td><td>{e(d.get('idea',''))}</td></tr>
+<tr><td>退后看</td><td>{e(lookline)}；改了 {nrev} 次</td></tr></table>
+<div class="sk"><figure><img src="skeleton.jpg"><figcaption>构图库里的骨架示意（斜纹灰 = 可以放真实素材的位置）</figcaption></figure>{first}</div>
 <h2>量得出来的检查</h2>
 <table><tr><td>用时</td><td class="{'ok' if mins <= LIMIT_MIN else 'no'}">{mins} 分钟（上限 {LIMIT_MIN} 分钟）</td></tr>
 <tr><td>主图像素</td><td class="ok">{rep['square_1x1']['size'][0]}×{rep['square_1x1']['size'][1]}</td></tr>
@@ -446,35 +488,52 @@ def fail(run, step, problems, reminders=()):
 def step_read(run):
     f = run.dir / "brief.json"
     if not f.exists():
-        return fail(run, "读文字找素材", [f"还没有 {run.rel(f)}"])
+        return fail(run, "读文字选构图", [f"还没有 {run.rel(f)}"])
     try:
         brief = json.loads(f.read_text())
     except Exception as ex:
-        return fail(run, "读文字找素材", [f"brief.json 不是合法的 JSON：{ex}"])
+        return fail(run, "读文字选构图", [f"brief.json 不是合法的 JSON：{ex}"])
     P = check_brief(brief)
     if P:
-        return fail(run, "读文字找素材", P)
+        return fail(run, "读文字选构图", P)
     gather(run, brief["searches"])
-    run.state["step"] = "design"
+    sk = skeletons()[brief["skeleton"]["id"]]
+    run.state["step"] = "compose"
     run.log("gathered", searches=len(brief["searches"]))
     run.save()
-    print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]), limit=LIMIT_MIN))
+    print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
+                 limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"]))
     return 0
 
 
-def step_design(run):
-    f = run.dir / "designs.json"
+def _render_look(run, d):
+    """draw the preview and the look sheet; returns (problems, reminders)."""
+    try:
+        info = {}
+        im = draw(d, (PREVIEW, PREVIEW), run.dir, info)
+    except Exception as ex:
+        return [f"画不出来：{ex}"], []
+    P, R = check_rendered(d, info, im)
+    if not P:
+        im.save(run.dir / "preview.jpg", quality=90)
+        look_sheet(run, d, im)
+    return P, R
+
+
+def step_compose(run):
+    f = run.dir / "design.json"
     if not f.exists():
-        return fail(run, "三个方案", [f"还没有 {run.rel(f)}"])
+        return fail(run, "做一张图", [f"还没有 {run.rel(f)}"])
     try:
         data = json.loads(f.read_text())
     except Exception as ex:
-        return fail(run, "三个方案", [f"designs.json 不是合法的 JSON：{ex}"])
-    card = json.loads((run.dir / "brief.json").read_text())["card"]
+        return fail(run, "做一张图", [f"design.json 不是合法的 JSON：{ex}"])
+    brief = json.loads((run.dir / "brief.json").read_text())
+    card, lib = brief["card"], skeletons()
     more = data.get("more")
     if isinstance(more, list) and more:                                           # the Agent wants to look at more first
         if run.state.get("more_rounds", 0) >= MAX_MORE:
-            print(f"（已经加搜过 {MAX_MORE} 轮，这次的 more 不再搜；用手上的素材把 designs.json 写完）")
+            print(f"（已经加搜过 {MAX_MORE} 轮，这次的 more 不再搜；用手上的素材把 design.json 写完）")
         else:
             have = searched(run)
             more = [x for x in more if isinstance(x, dict) and re.fullmatch(r"[a-z0-9]+", str(x.get("id", ""))) and x["id"] not in have and str(x.get("query", "")).strip()][:6]
@@ -485,143 +544,135 @@ def step_design(run):
             print("加搜的素材在这里，打开看：\n\n| id | 检索词 | 候选表 |\n|---|---|---|\n" + sheet_rows(run, [x["id"] for x in more])
                   + f"\n看完把 `{run.rel(f)}` 写完（去掉 more），再运行 python3 -m collage.make next {run.name}。")
             return 0
-    designs = data.get("designs") or []
     P, R = [], []
-    mat = data.get("material")
+    mat, sk, d = data.get("material"), data.get("skeleton"), data.get("design")
     if not isinstance(mat, dict) or not str(mat.get("why", "")).strip():
         P.append("material.why 没写：看完素材以后，这张图打算用多少真实素材、多少画出来的表面，为什么（一两句）")
-    if [d.get("id") for d in designs] != list(IDS):
-        P.append("designs 要正好三个，id 依次是 A、B、C")
+    first = brief["skeleton"]["id"]
+    if not isinstance(sk, dict) or sk.get("id") not in lib:
+        P.append("skeleton.id 写这张图用的骨架编号（" + " ".join(lib) + "）")
+    else:
+        if not str(sk.get("fit", "")).strip():
+            P.append("skeleton.fit 没写：骨架怎么跟着素材调的（素材里的哪条线、哪处明暗定了分界和形的位置）")
+        if sk["id"] != first and not str(sk.get("changed") or "").strip():
+            P.append(f"工单 1 选的骨架是 {first}，这里写的是 {sk['id']}。换骨架可以，在 skeleton.changed 里写看到了什么让你换")
+    if not isinstance(d, dict):
+        P.append("design 没写：这张图的设计（一个对象，写法见 docs/ABSTRACT.md 第二部分）")
     if P:
-        return fail(run, "三个方案", P)
+        return fail(run, "做一张图", P)
+    d["id"] = "设计"
     have = searched(run)
-    for d in designs:
-        p, r = check_design(d, card, have)
-        P += p; R += r
+    P, R = check_design(d, card, have)
+    if not P and same_as_sketch(d, lib[sk["id"]]):
+        P.append(COPIED)
     if not P:
-        P += check_variety(designs, card)
+        P += fetch_picks(run, [d])
     if not P:
-        P += fetch_picks(run, designs)
-    if P:
-        f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
-        return fail(run, "三个方案", P, R)
-    imgs = []
-    for d in designs:
-        try:
-            info = {}
-            im = draw(d, (PREVIEW, PREVIEW), run.dir, info)
-        except Exception as ex:
-            P.append(f"{d['id']}：画不出来：{ex}")
-            continue
-        im.save(run.dir / f"preview_{d['id']}.jpg", quality=90)
-        imgs.append(im)
-        p, r = check_rendered(d, info, im)
+        p, r = _render_look(run, d)
         P += p; R += r
     f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
     if P:
-        return fail(run, "三个方案", P, R)
-    preview_sheet(run, designs, imgs)
-    run.state["step"] = "pick"
+        return fail(run, "做一张图", P, R)
+    shutil.copy(run.dir / "preview.jpg", run.dir / "preview_v0.jpg")
+    run.state["step"] = "look"
     run.state["material"] = mat
-    run.log("previews")
+    run.state["skeleton"] = {"id": sk["id"], "name": lib[sk["id"]]["name"], "why": brief["skeleton"].get("why", ""), "fit": sk.get("fit", ""),
+                             "first": first, "changed": sk.get("changed") if sk["id"] != first else None}
+    run.log("preview")
     run.save()
-    print(ticket("m3_pick.md", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n"))
+    print(ticket("m3_look.md", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n", revise=MAX_REVISE))
     return 0
 
 
-def step_pick(run):
-    f = run.dir / "pick.json"
+def step_look(run):
+    f = run.dir / "look.json"
     if not f.exists():
-        return fail(run, "挑一个", [f"还没有 {run.rel(f)}"])
+        return fail(run, "退后看", [f"还没有 {run.rel(f)}"])
     try:
-        pick = json.loads(f.read_text())
+        look = json.loads(f.read_text())
     except Exception as ex:
-        return fail(run, "挑一个", [f"pick.json 不是合法的 JSON：{ex}"])
-    data = json.loads((run.dir / "designs.json").read_text())
-    card, designs = json.loads((run.dir / "brief.json").read_text())["card"], {d["id"]: d for d in data["designs"]}
+        return fail(run, "退后看", [f"look.json 不是合法的 JSON：{ex}"])
+    df = run.dir / "design.json"
+    data = json.loads(df.read_text())
+    card, d = json.loads((run.dir / "brief.json").read_text())["card"], data["design"]
     have = searched(run)
     P = []
-    if pick.get("choice") not in designs:
-        P.append("choice 写 A、B 或 C")
-    if not str(pick.get("why", "")).strip():
-        P.append("why 没写：一句话，为什么这个最对得上原文那一点")
+    if not str(look.get("seen", "")).strip():
+        P.append("seen 没写：不读说明，只看图，你看到的是什么（一两句）")
+    if not str(look.get("why", "")).strip():
+        P.append("why 没写：对得上就写为什么可以交；要改就写改哪里、为什么")
     if P:
-        return fail(run, "挑一个", P)
-    d = designs[pick["choice"]]
-    if pick.get("revise"):
-        if run.state.get("revised", 0) >= 2:
-            print("（已经改过 2 次，这次的 revise 不再用，按上一版出图）")
+        return fail(run, "退后看", P)
+    new = look.get("revise")
+    done_rev = run.state.get("revised", 0)
+    must = bool(run.state.get("must_fix"))                             # the finished picture failed a measured check: fixing it is not a revision of choice
+    if isinstance(new, dict) and new and done_rev >= MAX_REVISE and not must:
+        print(f"（已经改过 {MAX_REVISE} 次，这次的 revise 不再用，按上一版出图）")
+    elif isinstance(new, dict) and new:
+        new = new.get("design") if isinstance(new.get("design"), dict) and "fields" not in new else new
+        new["id"] = d["id"]
+        new.setdefault("idea", d.get("idea", ""))
+        p, r = check_design(new, card, have)
+        sid = (run.state.get("skeleton") or {}).get("id")
+        if not p and sid in skeletons() and same_as_sketch(new, skeletons()[sid]):
+            p.append(COPIED)
+        if not p:
+            p += fetch_picks(run, [new])
+        if not p:
+            p2, r2 = _render_look(run, new)
+            p += p2; r += r2
+        if p:
+            return fail(run, "退后看", p, r)
+        data["design"] = new
+        df.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+        if must:
+            run.state["must_fix"] = False
         else:
-            new = pick["revise"]
-            new["id"] = d["id"]
-            new.setdefault("idea", d.get("idea", ""))
-            p, r = check_design(new, card, have)
-            if not p:
-                p += fetch_picks(run, [new])
-            if not p:
-                try:
-                    info = {}
-                    im = draw(new, (PREVIEW, PREVIEW), run.dir, info)
-                    p2, _ = check_rendered(new, info, im)
-                    p += p2
-                except Exception as ex:
-                    p.append(f"画不出来：{ex}")
-            if p:
-                return fail(run, "挑一个", p)
-            im.save(run.dir / f"preview_{d['id']}.jpg", quality=90)
-            data["designs"] = [new if x["id"] == d["id"] else x for x in data["designs"]]
-            (run.dir / "designs.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
-            run.state["revised"] = run.state.get("revised", 0) + 1
-            run.log("revised")
-            run.save()
-            pick.pop("revise")
-            f.write_text(json.dumps(pick, ensure_ascii=False, indent=1))
-            print(f"改过的方案 {d['id']} 画好了：`{run.rel(run.dir / ('preview_' + d['id'] + '.jpg'))}`。打开看一眼：\n"
-                  f"- 满意：直接运行 python3 -m collage.make next {run.name} 出成品；\n"
-                  f"- 还要改（最多再 {2 - run.state['revised']} 次）：在 pick.json 里再写 revise，然后运行 next。")
-            return 0
-    photos = [i for i, x in enumerate(d["fields"]) if x.get("surface") == "photo"]
-    if photos:
-        ch = pick.get("photos") or {}
-        redo = False
-        for i in photos:
-            want = ch.get(str(i))
-            if isinstance(want, int) and want != d["fields"][i].get("_cand") and 0 <= want < have.get(d["fields"][i].get("from"), 0):
-                d["fields"][i]["pick"] = want
-                d["fields"][i].pop("file", None)
-                redo = True
-        if redo:
-            p = fetch_picks(run, [d])
-            if p:
-                return fail(run, "挑一个", p)
-            (run.dir / "designs.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
-        if pick.get("photos_checked") is not True:
-            return fail(run, "挑一个", ["这个方案用了真实素材：打开预览和候选图看过，确认三件事以后在 pick.json 里写 \"photos_checked\": true："
-                                    "① 画面里没有可读的文字、logo、水印；② 没有认得出是谁的人脸；③ 图里确实是你要的那样东西。"
-                                    "有一条不对就换表上另一张（photos 写编号）、换 focus，或在 revise 里改这一块"])
+            run.state["revised"] = done_rev + 1
+            shutil.copy(run.dir / "preview.jpg", run.dir / f"preview_v{done_rev + 1}.jpg")
+        run.state.setdefault("looks", []).append({"seen": look["seen"], "why": look["why"], "revised": True})
+        run.log("revised")
+        run.save()
+        f.unlink()
+        left = MAX_REVISE - run.state.get("revised", 0)
+        print(f"改过的图画好了：`{run.rel(run.dir / 'look.jpg')}`。打开再退后看一次，重新写 `{run.rel(f)}`（seen、why 照这一版写）：\n"
+              f"- 可以交了：revise 写 null，运行 python3 -m collage.make next {run.name} 出成品；\n"
+              + (f"- 还有明显的毛病：再写 revise（还能改 {left} 次），然后运行 next。" if left else "- 已经改满 2 次，这一版就是成品，不要再写 revise。"))
+        return 0
+    if real_count(d) and look.get("photos_checked") is not True:
+        return fail(run, "退后看", ["这张图用了真实素材：打开图看过，确认三件事以后在 look.json 里写 \"photos_checked\": true："
+                                "① 画面里没有可读的文字、logo、水印；② 没有认得出是谁的人脸；③ 图里确实是你要的那样东西。"
+                                "有一条不对，就在 revise 里换表上另一张、换 focus，或把这一块改掉"])
     out = run.dir / "out"
     try:
         rep, problems = outputs(d, out, run.dir)
     except Exception as ex:
         return fail(run, "出成品", [f"画不出来：{ex}"])
     if problems:
-        return fail(run, "出成品", problems + ["在 pick.json 里写 revise（改过的整份设计）再运行 next"])
+        run.state["must_fix"] = True
+        return fail(run, "出成品", problems + ["在 look.json 里写 revise（改过的整份设计，把没过的那一块换掉或改小）再运行 next；这次不算在两次修改里"])
+    run.state.setdefault("looks", []).append({"seen": look["seen"], "why": look["why"], "revised": False})
     cr = credits(run, d)
     (out / "CREDITS.md").write_text(credits_md(cr))
-    final = {k: v for k, v in clean(d).items()}
-    (out / "design.json").write_text(json.dumps({"card": card, "design": final}, ensure_ascii=False, indent=1))
+    sk = run.state.get("skeleton") or {}
+    (out / "design.json").write_text(json.dumps({"card": card, "skeleton": sk, "design": clean(d)}, ensure_ascii=False, indent=1))
+    if sk.get("id") in skeletons():
+        draw(skeletons()[sk["id"]]["sketch"], (440, 440), None).save(out / "skeleton.jpg", quality=88)
+    if run.state.get("revised") and (run.dir / "preview_v0.jpg").exists():
+        Image.open(run.dir / "preview_v0.jpg").resize((440, 440), Image.LANCZOS).save(out / "first.jpg", quality=88)
     run.state["step"] = "done"
     run.state["done"] = True
     run.log("done")
     run.save()
-    report_html(run, d, card, rep, cr, (run.dir / "text.md").read_text(), pick)
-    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "mix": mix_of(d), "real_pieces": real_count(d), **rep}, ensure_ascii=False, indent=1))
+    report_html(run, d, card, rep, cr, (run.dir / "text.md").read_text())
+    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "skeleton": sk.get("id"), "skeleton_changed": bool(sk.get("changed")),
+                                                  "revised": run.state.get("revised", 0), "mix": mix_of(d), "real_pieces": real_count(d), **rep}, ensure_ascii=False, indent=1))
     _deactivate(run)
     mins = run.minutes()
     print(f"做完了。用时 {mins} 分钟" + ("" if mins <= LIMIT_MIN else f"（超过了 {LIMIT_MIN} 分钟的上限，照实告诉用户）") + "。\n"
           f"- 主图：{run.rel(out / 'master.png')}（2400×2400）\n- 各平台尺寸：{run.rel(out / 'sizes')}/\n"
           f"- 报告页：{run.rel(out / 'report.html')}\n- 素材出处：{run.rel(out / 'CREDITS.md')}\n\n"
-          f"回报用户一行：方案 {d['id']} ｜ 画面一句话 ｜ 用时 {mins} 分钟；再给出报告页路径。")
+          f"回报用户一行：构图（{sk.get('name', '')}）｜ 画面一句话 ｜ 用时 {mins} 分钟；再给出报告页路径。")
     return 0
 
 
@@ -679,7 +730,7 @@ def cmd_next(argv):
     if run.state["done"]:
         print(f"已经做完了：{run.rel(run.dir / 'out' / 'report.html')}")
         return 0
-    return {"read": step_read, "design": step_design, "pick": step_pick}[run.state["step"]](run)
+    return {"read": step_read, "compose": step_compose, "look": step_look}[run.state["step"]](run)
 
 
 def cmd_status(argv):
@@ -687,7 +738,7 @@ def cmd_status(argv):
     if not run.state:
         raise SystemExit(f"没有这个运行：{argv[0]}")
     st = run.state
-    print(f"{run.name}：" + ("做完了" if st["done"] else "停下了" if st.get("stopped") else {"read": "在工单 1（读文字、找素材）", "design": "在工单 2（看素材、做三个方案）", "pick": "在工单 3（挑一个）"}[st["step"]])
+    print(f"{run.name}：" + ("做完了" if st["done"] else "停下了" if st.get("stopped") else {"read": "在工单 1（读文字、选构图、列素材）", "compose": "在工单 2（看素材、做一张图）", "look": "在工单 3（退后看）"}[st["step"]])
           + f"；已用 {run.minutes()} 分钟；没通过的次数 {st['tries']}")
     return 0
 
@@ -723,6 +774,40 @@ def cmd_demo(argv):
     return 1 if bad or not ex else 0
 
 
+def cmd_skeletons(argv):
+    """rebuild what the Agent reads of the composition library from collage/skeletons/*.json."""
+    lib = skeletons()
+    cell, pad, top, cols = 440, 14, 34, 4
+    rows_n = -(-len(lib) // cols)
+    sh = Image.new("RGB", (cols * (cell + pad) + pad, rows_n * (cell + top + pad) + pad), "#FFFFFF")
+    dr = ImageDraw.Draw(sh)
+    for k, (sid, sk) in enumerate(lib.items()):
+        x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
+        dr.text((x + 2, y + 4), sid, fill="black", font=_font(22))
+        sh.paste(draw(sk["sketch"], (cell, cell), None), (x, y + top))
+        for lab, (lx, ly) in (sk.get("labels") or {}).items():
+            cx, cy = x + lx * cell, y + top + ly * cell
+            dr.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill="white", outline="black")
+            dr.text((cx - 6, cy - 11), lab, fill="black", font=_font(18))
+    sh.save(ROOT / "docs" / "compositions.jpg", quality=88)
+    L = ["# 构图库", "",
+         "一张图先从这里选一个大概的构图，再去找素材。这里的每一个都是**原型**：一个出发点，不是成品的构图。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/*.json` 生成；加一个原型就是加一个文件。", "",
+         "## 怎么用", "",
+         "- **按关系选，不按样子选。** 先问：这段文字最要紧的那一点，是什么和什么的关系？一件事在变、从很多里出一个、指出一点、一股力、表面下还有一层……再找说这种关系的原型。同一段文字常有两三个说得通，挑和它的语气最合的。",
+         "- **原型只定角色。** 每个原型写的是画面里要有哪几个角色、它们靠什么连成一件事。怎么摆不在原型里：每个原型下面列了几种见过的摆法，都只是例子，互相差得很远，就是为了说明同一个原型可以长成很不一样的图。这张图自己的摆法，等看完素材，跟着素材里已经有的线、方向和明暗定。",
+         "- **成品里认得出的应该是那个关系，不是某一种摆法。** 同一个原型，两段文字做出来不该像同一张图。",
+         "- **拿得松一点。** 找回来的素材明显更适合另一个原型，可以换一次，写明看到了什么。",
+         "- **都不完全贴切**，挑最近的一个，照实写哪里不贴切。", "",
+         "| 编号 | 原型 | 它说的关系 |", "|---|---|---|"]
+    L += [f"| `{sid}` | {sk['name']} | {sk['says']} |" for sid, sk in lib.items()]
+    for sid, sk in lib.items():
+        L += ["", f"## {sid}　{sk['name']}", "", sk["says"], "", "角色：", ""] + [f"- {x}" for x in sk["roles"]] + [f"- {sk['accent']}", "",
+              "见过的几种摆法（只是例子）：", ""] + [f"- {x}" for x in sk["ways"]] + ["", f"要小心的：{sk['care']}", "", f"写法：{sk['how']}"]
+    (ROOT / "docs" / "COMPOSITIONS.md").write_text("\n".join(L) + "\n")
+    print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md、docs/compositions.jpg")
+    return 0
+
+
 def cmd_gate(argv):
     """the "done" hook: do not let the turn end while the active fast run is neither done nor stopped.
     After 3 blocks with nothing new in the run, let it end (a stuck Agent must not loop forever)."""
@@ -741,7 +826,7 @@ def cmd_gate(argv):
             h["sig"] = sig
             run.save()
             if h["blocks"] <= 3:
-                print(f"还没做完，不能结束：{run.name} " + {"read": "在工单 1：写好 brief.json", "design": "在工单 2：写好 designs.json", "pick": "在工单 3：写好 pick.json"}[st["step"]]
+                print(f"还没做完，不能结束：{run.name} " + {"read": "在工单 1：写好 brief.json", "compose": "在工单 2：写好 design.json", "look": "在工单 3：写好 look.json"}[st["step"]]
                       + f"，然后运行 python3 -m collage.make next {run.name}", file=sys.stderr)
                 code = 2
     if code == 0 and (WORK / ".active").exists():
@@ -751,7 +836,7 @@ def cmd_gate(argv):
 
 
 def main(argv):
-    cmds = {"start": cmd_start, "next": cmd_next, "status": cmd_status, "render": cmd_render, "demo": cmd_demo, "gate": cmd_gate}
+    cmds = {"start": cmd_start, "next": cmd_next, "status": cmd_status, "render": cmd_render, "demo": cmd_demo, "skeletons": cmd_skeletons, "gate": cmd_gate}
     if not argv or argv[0] not in cmds:
         print(__doc__)
         return 1

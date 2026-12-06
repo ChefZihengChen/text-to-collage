@@ -355,12 +355,18 @@ def render(design, size=(2400, 2400), root=None, info=None):
         pad = int(70 * u) + (int(0.05 * max(W, H)) if f.get("rotate") else 0)
         x0, y0 = max(0, int(b[0] * W) - pad), max(0, int(b[1] * H) - pad)
         x1, y1 = min(W, int(math.ceil(b[2] * W)) + pad), min(H, int(math.ceil(b[3] * H)) + pad)
-        surf = S.make(spec, y1 - y0, x1 - x0, u, seed + 37 * i, root)
+        fx0, fy0, fx1, fy1 = int(b[0] * W) - pad, int(b[1] * H) - pad, int(math.ceil(b[2] * W)) + pad, int(math.ceil(b[3] * H)) + pad
+        over = spec["surface"] == "photo" and (fx0 < 0 or fy0 < 0 or fx1 > W or fy1 > H) and fx1 - fx0 <= 3 * W and fy1 - fy0 <= 3 * H
+        if over:                                         # a sheet that runs past the picture: the picture crops it
+            surf = S.make(spec, fy1 - fy0, fx1 - fx0, u, seed + 37 * i, root)[y0 - fy0:y1 - fy0, x0 - fx0:x1 - fx0]
+        else:
+            surf = S.make(spec, y1 - y0, x1 - x0, u, seed + 37 * i, root)
+        sw, sh_ = (fx1 - fx0, fy1 - fy0) if over else (x1 - x0, y1 - y0)
         if spec["surface"] == "photo" and info is not None:
             im = Image.open(root / spec["file"] if root and not str(spec["file"]).startswith("/") else spec["file"])
             from . import quality
             info.setdefault("photos", []).append({"field": i, "file": str(spec["file"]), "source": list(im.size),
-                                                  "scale": round(max((x1 - x0) / im.width, (y1 - y0) / im.height), 2),
+                                                  "scale": round(max(sw / im.width, sh_ / im.height), 2),
                                                   "blur": round(quality.blur_map(_im(surf))[1], 3)})
         sheet = Image.new("RGB", (W, H), tuple(int(c * 255) for c in _col("paper", pal)))
         sheet.paste(_im(surf), (x0, y0))

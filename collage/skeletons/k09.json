@@ -1,0 +1,114 @@
+{
+ "id": "k09",
+ "name": "同一个形，几个世界",
+ "says": "看上去不相干的几样东西其实是同一回事；或者同一件事由小到大。",
+ "roles": [
+  "几样不相干的东西，被裁成同一个形（都是圆、都是方、都是一条竖线）。",
+  "各自的底，颜色和质地差得开；也可以是同一块底。"
+ ],
+ "accent": "可以不要点睛色；要的话，落在三个里不一样的那一个上。",
+ "ways": [
+  "几条不同的底上各一个圆窗。",
+  "同一块暗底上几个圆窗由小到大。",
+  "一排大小不一的方窗，沿一条斜线排开。",
+  "圆窗散开放，其中一个大得出画。"
+ ],
+ "care": "三样东西要一眼看得出形状相同，否则只是三张图并排。",
+ "how": "底用 `strips` 或一整块；每个窗是一块 `\"shape\": \"circle\"`（或矩形 `box`）的 `photo`。",
+ "labels": {
+  "A": [
+   0.165,
+   0.5
+  ],
+  "B": [
+   0.5,
+   0.5
+  ],
+  "C": [
+   0.835,
+   0.5
+  ]
+ },
+ "sketch": {
+  "palette": {
+   "paper": "#F7F4EC",
+   "ink": "#1B1B1A",
+   "deep": "#22364B",
+   "light": "#FFFFFF",
+   "accent": "#F2B21B"
+  },
+  "layout": {
+   "type": "strips",
+   "at": [
+    0.33,
+    0.67
+   ]
+  },
+  "fields": [
+   {
+    "surface": "card",
+    "color": "ink"
+   },
+   {
+    "surface": "grid",
+    "ground": "paper",
+    "color": "#E9E3D3",
+    "ink": "#7D7358",
+    "pitch": 60
+   },
+   {
+    "surface": "card",
+    "color": "deep"
+   },
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#A9AEB3",
+    "ink": "#8A9097",
+    "pitch": 26,
+    "angle": 45,
+    "weight": 9,
+    "box": [
+     0.035,
+     0.37,
+     0.295,
+     0.63
+    ],
+    "shape": "circle"
+   },
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#6F7780",
+    "ink": "#59616A",
+    "pitch": 26,
+    "angle": 135,
+    "weight": 9,
+    "box": [
+     0.37,
+     0.37,
+     0.63,
+     0.63
+    ],
+    "shape": "circle"
+   },
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#A9AEB3",
+    "ink": "#8A9097",
+    "pitch": 26,
+    "angle": 45,
+    "weight": 9,
+    "box": [
+     0.705,
+     0.37,
+     0.965,
+     0.63
+    ],
+    "shape": "circle"
+   }
+  ],
+  "forms": []
+ }
+}

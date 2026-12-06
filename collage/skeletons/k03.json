@@ -1,0 +1,122 @@
+{
+ "id": "k03",
+ "name": "四格，一样东西跨过十字",
+ "says": "同一样东西放进四种处境；四个不同的世界被一件事连起来。",
+ "roles": [
+  "几种处境：三四块互相差得开的东西（真实素材、画出来的质地、实色）。",
+  "跨过去的那一样：一个形或一件真实的东西压在它们的交界上，每块里换一种画法。"
+ ],
+ "accent": "点睛色在十字的交点，或在形换画法的那一处。",
+ "ways": [
+  "偏心的十字分四格，一个圆压在十字上。",
+  "一大两小三格，一道弧从大格扫进小格。",
+  "几张纸斜着交叠，一个圆窗里的真实素材压在交叠的地方。",
+  "十字很偏，一格占去大半张，形只露出一段弧。"
+ ],
+ "care": "极宽和极高的比例里四格会挤，十字要挪。",
+ "how": "`layout: quadrants`，`at` 是十字的中心；形是 `circle`、`arc` 或 `rect`，中心放在十字上，`states` 写四个。",
+ "labels": {
+  "A": [
+   0.1,
+   0.1
+  ],
+  "B": [
+   0.9,
+   0.1
+  ],
+  "C": [
+   0.1,
+   0.9
+  ],
+  "D": [
+   0.9,
+   0.9
+  ]
+ },
+ "sketch": {
+  "palette": {
+   "paper": "#F7F4EC",
+   "ink": "#1B1B1A",
+   "deep": "#22364B",
+   "light": "#FFFFFF",
+   "accent": "#F2B21B"
+  },
+  "layout": {
+   "type": "quadrants",
+   "at": [
+    0.58,
+    0.56
+   ]
+  },
+  "fields": [
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#A9AEB3",
+    "ink": "#8A9097",
+    "pitch": 26,
+    "angle": 45,
+    "weight": 9
+   },
+   {
+    "surface": "grid",
+    "ground": "paper",
+    "color": "#E9E3D3",
+    "ink": "#7D7358",
+    "pitch": 60
+   },
+   {
+    "surface": "card",
+    "color": "deep"
+   },
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#6F7780",
+    "ink": "#59616A",
+    "pitch": 26,
+    "angle": 135,
+    "weight": 9
+   }
+  ],
+  "forms": [
+   {
+    "shape": "circle",
+    "at": [
+     0.58,
+     0.56
+    ],
+    "r": 0.3,
+    "states": [
+     {
+      "style": "outline",
+      "color": "ink",
+      "width": 16
+     },
+     {
+      "style": "dashed",
+      "color": "ink",
+      "width": 9
+     },
+     {
+      "style": "outline",
+      "color": "light",
+      "width": 7
+     },
+     {
+      "style": "outline",
+      "color": "light",
+      "width": 14
+     }
+    ]
+   }
+  ],
+  "accent": {
+   "at": [
+    0.58,
+    0.56
+   ],
+   "size": 0.022
+  }
+ }
+}

@@ -1,0 +1,103 @@
+{
+ "id": "k12",
+ "name": "一排窄条，各是一面",
+ "says": "一件事的几个侧面并列：证据、清单、几种材料。没有东西穿过它们。",
+ "roles": [
+  "几样完全不同的东西并列，宽窄不一，互相不穿过（一把尺、一块岩石、一页账、一块实色、一张暗的照片）。",
+  "一个记号，只落在其中一样上。"
+ ],
+ "accent": "点睛色就是那个记号。",
+ "ways": [
+  "三到五条竖条，其中一条上一个圈。",
+  "横带叠起来，像一摞标本抽屉。",
+  "窄条斜着排，像扇开的一叠卡片。",
+  "条和条之间留出纸缝，像贴在一张纸上的样本。"
+ ],
+ "care": "条太多会碎；各条之间要有明暗和质地的反差。",
+ "how": "`layout: strips`，`at` 宽窄不一；记号用 `accent`（`shape: ring`）或一个 `emboss` 的形。",
+ "labels": {
+  "A": [
+   0.07,
+   0.1
+  ],
+  "B": [
+   0.27,
+   0.1
+  ],
+  "C": [
+   0.46,
+   0.1
+  ],
+  "D": [
+   0.66,
+   0.1
+  ],
+  "E": [
+   0.9,
+   0.1
+  ]
+ },
+ "sketch": {
+  "palette": {
+   "paper": "#F7F4EC",
+   "ink": "#1B1B1A",
+   "deep": "#22364B",
+   "light": "#FFFFFF",
+   "accent": "#F2B21B"
+  },
+  "layout": {
+   "type": "strips",
+   "at": [
+    0.14,
+    0.4,
+    0.52,
+    0.8
+   ]
+  },
+  "fields": [
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#A9AEB3",
+    "ink": "#8A9097",
+    "pitch": 26,
+    "angle": 45,
+    "weight": 9
+   },
+   {
+    "surface": "grid",
+    "ground": "paper",
+    "color": "#E9E3D3",
+    "ink": "#7D7358",
+    "pitch": 60
+   },
+   {
+    "surface": "card",
+    "color": "ink"
+   },
+   {
+    "surface": "hatch",
+    "ground": "card",
+    "color": "#6F7780",
+    "ink": "#59616A",
+    "pitch": 26,
+    "angle": 135,
+    "weight": 9
+   },
+   {
+    "surface": "card",
+    "color": "deep"
+   }
+  ],
+  "forms": [],
+  "accent": {
+   "at": [
+    0.66,
+    0.62
+   ],
+   "size": 0.07,
+   "shape": "ring",
+   "width": 12
+  }
+ }
+}
