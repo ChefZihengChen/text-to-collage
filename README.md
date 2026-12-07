@@ -16,11 +16,11 @@ Agent 像做拼贴的人那样做：先读懂文字，按文字里的关系从�
 要 Python 3.10 或更新。
 
 ```bash
-git clone https://github.com/ChefZihengChen/collage-cover.git
+git clone https://github.com/ChefZihengChen/collage-cover-skill.git
 ```
 
 ```bash
-cd collage-cover
+cd collage-cover-skill
 ```
 
 ```bash
