@@ -2,7 +2,9 @@
 
 A prototype fixes layout only: how many layers, which regions lie on each, what lies on what. Regions carry letters
 (A, B, C: different things; C1, C2, C3: one thing that appears several times) and nothing about what they are made
-of, so a diagram is drawn in greys that only tell the regions apart; an upper layer casts a shadow on the lower one.
+of, so a diagram is drawn in greys that only tell the regions apart. A layer only covers what is under it: it has no
+height, so nothing casts a shadow. Which layer covers which is written out in words (the prototype's `order`); the
+diagram shows positions and sizes.
 
 A diagram spec is {"layers": [{"items": [item, ...]}, ...]}, bottom layer first, positions as fractions of the picture:
   {"kind": "rect", "box": [x0, y0, x1, y1], "tone": "a", "radius": 0.05, "holes": [[x, y, r], ...]}
@@ -14,7 +16,7 @@ A diagram spec is {"layers": [{"items": [item, ...]}, ...]}, bottom layer first,
   any rect or circle may carry "per": [[ground box, tone, outlined], ...]: its look on each ground it lies on;
   a line may carry "per": [[ground box, width, dashed], ...]; any item may carry "labels": {"A": [x, y]}.
 """
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 TONES = {"a": "#DAD5C9", "b": "#AAB0B6", "c": "#77818C", "d": "#3E4855", "e": "#C4B9A6", "f": "#8E8779", "w": "#F4F1EA"}
 INK = "#1B1B1A"
@@ -68,7 +70,7 @@ def _line(im, it):
         dr.line([a, b], fill=INK, width=max(1, round(base * width)))
 
 
-def diagram(spec, size=(520, 520), only=None, labels=True, shadows=True, frame=True):
+def diagram(spec, size=(520, 520), only=None, labels=True, frame=True):
     """the layers drawn on top of each other (or one layer alone, `only` = its index)."""
     W, H = size
     im = Image.new("RGB", size, "#FFFFFF")
@@ -96,11 +98,6 @@ def diagram(spec, size=(520, 520), only=None, labels=True, shadows=True, frame=T
                 dr.ellipse([x * W - r, y * H - r, x * W + r, y * H + r], fill=INK, outline="#FFFFFF", width=max(1, W // 260))
                 continue
             m = _mask(size, it)
-            if li > 0 and only is None and shadows:              # an upper layer casts a soft shadow on what is under it
-                sh = m.filter(ImageFilter.GaussianBlur(W / 60)).point(lambda v: v * 0.45)
-                off = Image.new("L", size, 0)
-                off.paste(sh, (W // 110, W // 80))
-                im = Image.composite(Image.new("RGB", size, "#000000"), im, off)
             if it.get("per"):                                    # one thing, a different look on each ground it lies on
                 for ground, tone, outlined in it["per"]:
                     g = _mask(size, {"kind": "rect", "box": ground})

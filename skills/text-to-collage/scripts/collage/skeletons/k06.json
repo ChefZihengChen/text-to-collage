@@ -16,6 +16,13 @@
   "D 一个形，压在 A 上，伸到画面边上。",
   "（可有可无）一条细线，从 A 穿到 B、C。只有它正好穿过各块里的东西时才画。点睛色在 A 和 B、C 交界的地方。"
  ],
+ "order": [
+  {"label": "A", "names": ["A"]},
+  {"label": "B、C", "names": ["B", "C"], "covers": [{"of": ["A"], "say": "A 的一侧"}]},
+  {"label": "网格线", "names": ["网格线"], "optional": true, "covers": [{"of": ["B", "C"], "say": "B 或 C 的全部"}]},
+  {"label": "D", "names": ["D"], "covers": [{"of": ["A"], "say": "A 的一部分"}]},
+  {"label": "细线", "names": ["细线"], "optional": true, "covers": [{"of": ["A"], "say": "A 上它经过的地方"}, {"of": ["B", "C"], "say": "B、C 上它经过的地方"}]}
+ ],
  "seen": [
   "两张里 B、C 把一侧盖满，D 的颜色和 B 是同一种。",
   "一张里 B 上压着一层网格线。",

@@ -127,6 +127,29 @@ def letters_of(sk):
     return sorted(set(re.findall(r"[A-Z]", "".join(sk.get("layers") or []))))
 
 
+def order_lines(sk):
+    """the layers of a prototype in words, bottom first: what is on each, what it covers, what covers it. This text,
+    not the diagram, is what fixes which layer lies over which."""
+    order, texts = sk.get("order") or [], sk.get("layers") or []
+    sp = lambda x: (" " if x[:1].isascii() and x[:1].isalnum() else "") + x
+    L = []
+    for n, (o, text) in enumerate(zip(order, texts), 1):
+        where = "（最底下）" if n == 1 else "（最上面）" if n == len(order) else ""
+        covers = "；".join(sp(c["say"]).strip() for c in o.get("covers") or []) or "没有，它在最底下"
+        over = ["{}（第 {} 层）盖住{}".format(u["label"], m, sp(c["say"]))
+                for m, u in enumerate(order[n:], n + 1) for c in u.get("covers") or [] if set(c["of"]) & set(o["names"])]
+        L += [f"{n}. {where}{text}",
+              f"   - 这一层盖住：{covers}。",
+              f"   - 盖住这一层的：{'；'.join(over) if over else '没有，它在最上面' if n == len(order) else '没有'}。"]
+        if o.get("within"):
+            L.append(f"   - 这一层里面：{o['within']}")
+        elif len(o["names"]) > 1:
+            L.append(f"   - 这一层里面：{'、'.join(o['names'])} 互不遮挡。")
+    if sk.get("write"):
+        L += ["", f"写进设计：{sk['write']}"]
+    return L
+
+
 def ticket(name, **vars):
     t = (TICKETS / name).read_text()
     vars = {"cmd": cmd_line(), "ref": shown(REF), "lang_note": "", **vars}
@@ -815,7 +838,8 @@ def step_read(run):
     run.save()
     print(ticket("m2_compose.md", lang_note=LANG_NOTE if run.state.get("lang") == "en" else "", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
                  letters="、".join(letters_of(sk)), cands="、".join(drawn["drawn_from"]), how=drawn["why"],
-                 limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"], fields_max=sk.get("fields_max", FIELDS_MAX)))
+                 limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"], fields_max=sk.get("fields_max", FIELDS_MAX),
+                 order="\n".join(order_lines(sk))))
     return 0
 
 
@@ -1109,6 +1133,15 @@ def cmd_skeletons(argv):
     lib = skeletons()
     src = pathlib.Path(argv[argv.index("--sketches") + 1]) if "--sketches" in argv else SKETCHES
     drawn = {sid: json.loads((src / f"{sid}.json").read_text()) for sid in lib if (src / f"{sid}.json").exists()}
+    for sid, sk in lib.items():                              # the written order is the authority: it must be complete
+        order, below = sk.get("order") or [], set()
+        if len(order) != len(sk["layers"]) or (sid in drawn and len(drawn[sid]["layers"]) != len(order)):
+            raise SystemExit(f"{sid}：layers、order 和布局图原稿的层数不一样，先改齐")
+        for o in order:
+            bad = [n for c in o.get("covers") or [] for n in c["of"] if n not in below]
+            if bad:
+                raise SystemExit(f"{sid}：order 里「{o['label']}」盖住的 {'、'.join(bad)} 不在它下面的层里")
+            below |= set(o["names"])
     if drawn:
         cell, pad, top, cols = 360, 14, 34, 7
         cjk = _cjk_font(18)                                  # the names are Chinese; without such a font, ids only
@@ -1125,7 +1158,7 @@ def cmd_skeletons(argv):
             DG.sheet(spec).save(REF / "compositions" / f"{sid}.jpg", quality=90)
             sh.paste(DG.diagram(spec, (cell, cell)), (x, y + top))
         sh.save(REF / "compositions.jpg", quality=88)
-        np.savez_compressed(LINES, **{sid: _edges(DG.diagram(spec, (240, 240), labels=False, shadows=False, frame=False), 240).astype(np.uint8)
+        np.savez_compressed(LINES, **{sid: _edges(DG.diagram(spec, (240, 240), labels=False, frame=False), 240).astype(np.uint8)
                                       for sid, spec in drawn.items()})
     L = ["# 构图库", "",
          "一张图先从这里列出几个摆得出原文那一点的构图原型，程序在里面抽一个，再去找素材。这份文档由程序的 `skeletons` 命令从 `scripts/collage/skeletons/` 生成，不要手改。布局图和它在同一个文件夹里。", "",
@@ -1138,23 +1171,29 @@ def cmd_skeletons(argv):
          "- **少有人想到的布局，程序会多给一点机会。** 有几个布局谁都顺手，另几个很少被想到。所以每张图开始时程序点两个布局请你先试"
          "（摆不出原文那一点就不列，写一句为什么）；抽的时候，平时少被列出的布局权重大一些。权重在 `scripts/collage/skeletons/weights.json`，"
          "是拿一批文字的候选名单算出来的（程序的 `weights` 命令），可以用你自己的文字重算。",
-         "- **原型只定布局，布局是分层的。** 拼贴是一层压一层做出来的：每个原型写的是有几层、每层上有哪几个区域、谁压着谁。"
-         "每个原型有一张布局图 `compositions/<编号>.jpg`（和这份文档同一个文件夹）：左边是各层叠在一起的样子，右边是每一层单独的样子，从最底下往上编号。全部原型的总览在 `compositions.jpg`。",
+         "- **原型只定布局，布局是分层的。** 拼贴是一层盖一层做出来的：每个原型写的是有几层、每层上有哪几个区域、谁盖住谁。",
+         "- **谁盖住谁，以文字为准。** 每个原型下面从最底下往上一层一层写着：这一层上是什么、它盖住谁、谁盖住它。照这几行写设计，不用从图上认层。"
+         "层只是谁盖住谁，没有高度：上面一层不在下面一层上投影子。同一层的几样东西互不遮挡，除非那一层另外写了。",
+         "- **层怎么写进设计。** 从第 1 层写起，照层号的次序写。`fields` 里后写的盖住先写的；`forms` 里的形盖在所有 `fields` 上面，也是后写的在上；"
+         "网格线写成 `forms` 里的 `grid`，排在盖住它的形之前。所以一样东西要被后面某一层盖住一部分，它就得写成 `fields` 里的一块（圆的用 `\"shape\": \"circle\"`），"
+         "排在盖住它的那一块之前；写成 `forms`，或者排到那一块之后，它就整个浮在上面，层就丢了。个别原型另有写法，写在它那一节的「写进设计」里，照那一句。",
+         "- **布局图只画位置和大小。** 每个原型有一张 `compositions/<编号>.jpg`（和这份文档同一个文件夹）：左边是各层叠在一起的样子，右边是每一层单独的样子，"
+         "编号和文字里的层号相同。全部原型的总览在 `compositions.jpg`。",
          "- **字母只是区域的名字。** A、B、C 是不同的东西；C1、C2、C3 是同一样东西出现几次（或同一样东西的几种样子）。"
          "布局图上的灰只是为了把区域分清，不代表任何素材、颜色或明暗。",
          "- **原型不管每个区域用什么做。** 每个字母在这张图里是什么（一张照片、一幅版画、一种画出来的表面、一块实色……），由你读完原文、看完素材定。"
          "两张图用同一个原型，布局相近是应该的；它们的不同在每个字母是什么。",
          "- **网格线自己是一层。** 方格、坐标格这类铺开的线，是压在一块东西上面的一层，不是那块东西的材质：它下面那一块照样要定是什么，"
          "洒上去的形在它上面。有的原型里写了这一层（标着「可有可无」），是因为在现成的图上见过；不是每张图都要它。",
-         "- **位置和大小是出发点。** 分界可以挪到素材里已有的一条线上，区域的大小可以跟着素材里的东西调，数量写了「几个」的由你定。层次不要丢：谁在底下、谁压着谁，成品里要看得出来。",
+         "- **位置和大小是出发点。** 分界可以挪到素材里已有的一条线上，区域的大小可以跟着素材里的东西调，数量写了「几个」的由你定。挪的是位置和大小，层的次序不挪：文字里写了谁盖住谁，成品里就是谁盖住谁。",
          "- **拿得松一点。** 找回来的素材明显更适合另一个原型，可以换一次，写明看到了什么。",
          "- **哪里不贴切，照实写。** 每个候选都写：原文那一点里，这个布局摆不出来的是什么。", "",
          "| 编号 | 原型 | 它摆得出的关系 |", "|---|---|---|"]
     L += [f"| `{sid}` | {sk['name']} | {'<br>'.join(sk['says'])} |" for sid, sk in lib.items()]
     for sid, sk in lib.items():
         L += ["", f"## {sid}　{sk['name']}", "", "这个布局摆得出的关系（见过的例子，不是全部）：", ""] + [f"- {x}" for x in sk["says"]]
-        L += ["", f"布局图：`compositions/{sid}.jpg`。从最底下一层往上：", ""]
-        L += [f"{n}. {x}" for n, x in enumerate(sk["layers"], 1)]
+        L += ["", f"层的上下关系（以这里的文字为准；布局图 `compositions/{sid}.jpg` 只画位置和大小，图上的编号就是这里的层号）。从最底下往上：", ""]
+        L += order_lines(sk)
         if sk.get("seen"):
             L += ["", "在现成的图上见过的（只是例子，不是要照着做的）：", ""] + [f"- {x}" for x in sk["seen"]]
         L += ["", f"要小心的：{sk['care']}"]
