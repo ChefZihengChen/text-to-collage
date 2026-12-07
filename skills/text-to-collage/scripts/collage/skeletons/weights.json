@@ -1,5 +1,5 @@
 {
- "about": "How much each prototype is favoured. draw: its weight when one of an Agent's candidates is drawn. point: how often ticket 1 asks the Agent to try it on the text. Fitted with `python3 -m collage.make weights <runs>` so that, over those texts, every prototype is expected about equally often; 1 where nothing is written. Delete this file for equal chances.",
+ "about": "How much each prototype is favoured. draw: its weight when one of an Agent's candidates is drawn. point: how often ticket 1 asks the Agent to try it on the text. Fitted with the `weights <runs>` command of scripts/run.py so that, over those texts, every prototype is expected about equally often; 1 where nothing is written. Delete this file for equal chances. k04a was removed from the library after the fit; the other weights are as fitted.",
  "fitted_on": 100,
  "cap": 6,
  "point": {
@@ -9,7 +9,6 @@
   "k01d": 6,
   "k02": 4.12,
   "k03": 6,
-  "k04a": 1.1,
   "k04b": 2.15,
   "k05": 6,
   "k06": 1.57,
@@ -25,7 +24,6 @@
   "k01d": 3.75,
   "k02": 1.99,
   "k03": 6,
-  "k04a": 1.21,
   "k04b": 2.07,
   "k05": 6,
   "k06": 1.75,

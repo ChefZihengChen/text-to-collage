@@ -4,7 +4,7 @@
 
 **text-to-collage is an agent skill that turns a piece of writing into an abstract collage cover.**
 
-It works from originals in museum and open image collections, has 14 compositions, and needs no image model or API key.
+It works from originals in museum and open image collections, has 13 compositions, and needs no image model or API key.
 
 English · [中文](README.zh.md)
 
@@ -117,17 +117,17 @@ What I could write down is how a collage maker works. Find the relation the text
 
 Engineering taste sometimes means going against the obvious and giving the less likely choice more weight. A language model computes what is most likely to come next. An artist does not choose that way, and sometimes picks the least likely option there is. So when it is time to choose a composition, the agent lists a few that fit the text and the program draws one of them, with better odds for the compositions that rarely come to mind.
 
-A few of the rules came from getting it wrong first. For a while most of the pictures were one photograph with a dot and a line, which is hardly a collage. That led to the composition library, which now has 14 layouts. Colors picked by an algorithm looked worse than colors picked by hand, so there is no default palette, and the agent chooses colors from the text and the material it found. I also had a second agent pick the best picture by my criteria, and it picked the one I liked least. Since then the program checks only what can be measured: source resolution, sharpness, cropping and license.
+A few of the rules came from getting it wrong first. For a while most of the pictures were one photograph with a dot and a line, which is hardly a collage. That led to the composition library, which now has 13 layouts. Colors picked by an algorithm looked worse than colors picked by hand, so there is no default palette, and the agent chooses colors from the text and the material it found. I also had a second agent pick the best picture by my criteria, and it picked the one I liked least. Since then the program checks only what can be measured: source resolution, sharpness, cropping and license.
 
 Today the method and the checks reproduce reliably, and most of the pictures it makes match my taste.
 
 The look is inspired by Anthropic's visual style, with its cut-paper shapes, visible handwork and sparing use of color. This project is not affiliated with Anthropic and uses none of its assets.
 
-## 14 compositions
+## 13 compositions
 
 A composition fixes the layout only: how many layers there are, which regions sit on each layer, and which region overlaps which. Material and color are decided separately for each picture, from the text and from what the agent found.
 
-<img src="skills/text-to-collage/references/compositions.jpg" alt="Layout overview of the 14 compositions">
+<img src="skills/text-to-collage/references/compositions.jpg" alt="Layout overview of the 13 compositions">
 
 Run the same text twice and you get two different pictures, like the pair below. Each time, the agent lists a few compositions that fit and the program draws one, with better odds for those that are chosen less often.
 

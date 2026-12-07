@@ -51,6 +51,7 @@ GREY_MAX = 0.75                   # above this share of black, white and grey th
 BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper gets a reminder (not a stop)
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
+RESHAPE_FX = ("zoom_blur", "streak", "swirl", "rays", "bloom", "glow")   # what changes the shape of a single piece of material
 SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "group", "grid", "trail")
 STYLES = ("solid", "outline", "dashed", "dotted", "ghost", "hatch", "glow", "broken", "emboss", "cut", "none")
 EDGES = ("clean", "flush", "torn", "reeded", "halftone", "warp")
@@ -296,6 +297,9 @@ def check_design(d, card, searched=None):
     fxs = [e.get("fx") for e in d.get("fx") or []]
     if card.get("energy") == "calm" and any(x in MOTION_FX for x in fxs):
         P.append(f"{did}：card.energy 是 calm，不用 {'、'.join(x for x in fxs if x in MOTION_FX)}（这些是给 tense、wild 的）")
+    if len(F) == 1 and not any(x in RESHAPE_FX for x in fxs):
+        R.append(f"{did}：整张图只有一块素材，也没有改变它形状的加工。一块素材上只加线和点不算拼贴：拼进第二块（画出来的表面也算），"
+                 "或者确认这块素材自己就说完了原文那一点，并对它做改变形状的加工")
     if card.get("energy") == "wild" and not any(x in MOTION_FX or x in ("glow", "bloom") for x in fxs):
         R.append(f"{did}：card.energy 是 wild，但没有任何光效或运动；野 = 大胆的光和运动")
     return P, R
@@ -1006,7 +1010,8 @@ def cmd_skeletons(argv):
         for old in (REF / "compositions").glob("k*.jpg"):
             old.unlink()
         for k, (sid, spec) in enumerate(drawn.items()):
-            x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
+            short = cols - (len(drawn) - (k // cols) * cols) if k // cols == rows_n - 1 else 0   # a last row that is not full sits in the middle
+            x, y = pad + (k % cols) * (cell + pad) + max(short, 0) * (cell + pad) // 2, pad + (k // cols) * (cell + top + pad)
             dr.text((x + 2, y + 4), f"{sid}  {lib[sid]['name']}" if cjk else sid, fill="black", font=cjk or _font(18))
             DG.sheet(spec).save(REF / "compositions" / f"{sid}.jpg", quality=90)
             sh.paste(DG.diagram(spec, (cell, cell)), (x, y + top))
