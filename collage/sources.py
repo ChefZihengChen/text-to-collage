@@ -8,7 +8,7 @@ None when it does not (the program measures it after download). Collections whos
 picking (Unsplash, Pexels, Pixabay) are not added.
 Add a collection by writing one function with the same signature and listing it in ADAPTERS.
 """
-import html, json, re, ssl, urllib.parse, urllib.request
+import html, json, re, ssl, threading, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 try:
@@ -34,50 +34,59 @@ def _plain(s):
 UA = {"User-Agent": "open-collage/0.1 (research prototype)", "AIC-User-Agent": "open-collage/0.1"}
 
 
-def _get(url, timeout=25):
-    """JSON from url. A rate limit (HTTP 429 / 503) gets one more try after 3 s; an API that answers with an
-    error body (Wikimedia does when it throttles) raises, so a throttled library is reported, not taken as
-    "nothing found"."""
+def _get(url, timeout=25, retry=(429, 503), waits=(3,)):
+    """JSON from url. A rate limit (HTTP 429 / 503, for the Met also 403) gets another try after a wait; an API
+    that answers with an error body (Wikimedia does when it throttles) raises, so a throttled library is reported,
+    not taken as "nothing found"."""
     import time, urllib.error
     req = urllib.request.Request(url, headers=UA)
-    for attempt in (0, 1):
+    for attempt in range(len(waits) + 1):
         try:
             with urllib.request.urlopen(req, timeout=timeout, context=_CTX) as r:
                 data = json.loads(r.read())
             break
         except urllib.error.HTTPError as e:
-            if attempt or e.code not in (429, 503):
+            if attempt >= len(waits) or e.code not in retry:
                 raise
-            time.sleep(3)
+            time.sleep(waits[attempt])
     if isinstance(data, dict) and isinstance(data.get("error"), dict):
         raise RuntimeError(f"API error: {data['error'].get('code', '')} {data['error'].get('info', '')}"[:160])
     return data
 
 
+_MET = threading.BoundedSemaphore(2)        # the Met answers 403 for a while to a client that asks fast: two requests at a time
+
+
+def _met_get(url):
+    import time, urllib.error
+    for attempt in (0, 1):
+        try:
+            with _MET:
+                return _get(url, retry=(), waits=())
+        except urllib.error.HTTPError as e:
+            if attempt or e.code not in (403, 429, 503):
+                raise
+            time.sleep(2)                                # waited outside the queue, so the other searches go on
+
+
 def met(q, n=8):
+    import time
     base = "https://collectionapi.metmuseum.org/public/collection/v1"
     # v1/search was retired 2026-10-01; v1.1 is paginated
-    ids = _get(f"{base}.1/search?hasImages=true&limit={n * 3}&q={urllib.parse.quote(q)}").get("objectIDs") or []
-    out = []
-
-    def one(i):
+    ids = _met_get(f"{base}.1/search?hasImages=true&limit={n * 3}&q={urllib.parse.quote(q)}").get("objectIDs") or []
+    out, t0 = [], time.time()
+    for i in ids:                                        # one object at a time, and no more than are needed
+        if len(out) >= min(n, 5) or time.time() - t0 > 15:     # every object is a request of its own: five is enough for one sheet
+            break
         try:
-            o = _get(f"{base}/objects/{i}")
+            o = _met_get(f"{base}/objects/{i}")
         except Exception:
-            return None
-        if not (o.get("isPublicDomain") and o.get("primaryImageSmall")):
-            return None
-        return {"source": "met", "id": str(i), "title": o.get("title", ""), "thumb": o["primaryImageSmall"],
-                "image": o.get("primaryImage") or o["primaryImageSmall"], "licence": "CC0 (Met Open Access)",
-                "page": o.get("objectURL", ""), "credit": f"The Metropolitan Museum of Art, {o.get('creditLine', '')}".strip(", "),
-                "author": o.get("artistDisplayName", ""), "licence_url": "", "size": None}
-
-    with ThreadPoolExecutor(8) as ex:
-        for r in ex.map(one, ids):
-            if r:
-                out.append(r)
-            if len(out) >= n:
-                break
+            continue
+        if o.get("isPublicDomain") and o.get("primaryImageSmall"):
+            out.append({"source": "met", "id": str(i), "title": o.get("title", ""), "thumb": o["primaryImageSmall"],
+                        "image": o.get("primaryImage") or o["primaryImageSmall"], "licence": "CC0 (Met Open Access)",
+                        "page": o.get("objectURL", ""), "credit": f"The Metropolitan Museum of Art, {o.get('creditLine', '')}".strip(", "),
+                        "author": o.get("artistDisplayName", ""), "licence_url": "", "size": None})
     return out
 
 
@@ -129,9 +138,9 @@ def cleveland(q, n=8):
     return out
 
 
-def openverse(q, n=8):
+def openverse(q, n=8, min_edge=0):
     url = "https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(
-        {"q": q, "license": "cc0,pdm,by", "page_size": n, "mature": "false"})
+        {"q": q, "license": "cc0,pdm,by", "page_size": 20, "mature": "false"})       # 20 is the most an anonymous client gets
     out = []
     for o in _get(url).get("results", []):
         code, ver = (o.get("license") or "").lower(), o.get("license_version") or ""
@@ -139,6 +148,8 @@ def openverse(q, n=8):
         if not lic or licence_kind(lic) is None:
             continue
         w, h = o.get("width"), o.get("height")
+        if (w and h and max(w, h) < min_edge) or len(out) >= n:                    # too small to use: leave room for one that is not
+            continue
         out.append({"source": "openverse", "id": o["id"], "title": o.get("title", ""), "thumb": o.get("thumbnail") or o["url"],
                     "image": o["url"], "licence": f"{lic} (via Openverse, {o.get('source', '')})",
                     "page": o.get("foreign_landing_url", ""), "credit": o.get("creator") or o.get("source", ""),
@@ -147,11 +158,11 @@ def openverse(q, n=8):
     return out
 
 
-def wikimedia(q, n=8):
+def wikimedia(q, n=8, min_edge=0):
     """Wikimedia Commons files whose licence field says public domain, CC0 or CC BY. Large originals, good for hard crops."""
     url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
         "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrsearch": q,
-        "gsrlimit": n * 2, "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime", "iiurlwidth": 600})
+        "gsrlimit": 50, "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime", "iiurlwidth": 600})
     out = []
     pages = sorted(_get(url).get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
     for p in pages:
@@ -161,6 +172,8 @@ def wikimedia(q, n=8):
         if not ii.get("mime", "").startswith("image/") or licence_kind(lic) is None:
             continue
         w, h = ii.get("width"), ii.get("height")
+        if w and h and max(w, h) < min_edge:
+            continue
         out.append({"source": "wikimedia", "id": str(p["pageid"]), "title": p["title"].removeprefix("File:"),
                     "thumb": ii.get("thumburl") or ii["url"], "image": ii["url"], "licence": f"{lic} (Wikimedia Commons)",
                     "page": ii.get("descriptionurl", ""), "credit": "Wikimedia Commons",
@@ -175,14 +188,15 @@ def wikimedia(q, n=8):
 ADAPTERS = {"met": met, "aic": aic, "cleveland": cleveland, "openverse": openverse, "wikimedia": wikimedia}
 
 
-def search(q, n=6, sources=None):
-    """Query every enabled collection in parallel; failures in one collection don't stop the others."""
+def search(q, n=6, sources=None, min_edge=0):
+    """Query every enabled collection in parallel; failures in one collection don't stop the others. `min_edge`:
+    collections that report sizes with the search leave out pictures whose long edge is smaller."""
     sources = sources or list(ADAPTERS)
     results, errors = [], {}
 
     def run(name):
         try:
-            return name, ADAPTERS[name](q, n)
+            return name, ADAPTERS[name](q, n, min_edge) if name in ("openverse", "wikimedia") else ADAPTERS[name](q, n)
         except Exception as e:
             return name, e
 

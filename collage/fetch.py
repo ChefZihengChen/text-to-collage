@@ -6,6 +6,7 @@
 Candidates land in work/<run>/candidates/<slot>/; picks in work/<run>/materials/<slot>.jpg with a
 credits entry in work/<run>/credits.json.
 """
+import textwrap
 import io, json, pathlib, re, sys, threading, time, urllib.error, urllib.request
 from PIL import Image, ImageDraw
 from .sources import search, UA, _CTX
@@ -82,18 +83,25 @@ def edge_label(c):
     return f"{e}px ok" if e >= MIN_EDGE else f"{e}px"
 
 
-def sheet(images, dest, cell=260, labels=None):
+def sheet(images, dest, cell=260, labels=None, titles=None):
+    """numbered thumbnails; `titles`: what each collection calls the picture, two short lines under its number."""
     cols = 4
+    head = 24 + (28 if titles else 0)
     rows = (len(images) + cols - 1) // cols
-    S = Image.new("RGB", (cols * cell, rows * (cell + 24)), "white")
+    S = Image.new("RGB", (cols * cell, rows * (cell + head)), "white")
     d = ImageDraw.Draw(S)
     for i, im in enumerate(images):
-        x, y = (i % cols) * cell, (i // cols) * (cell + 24)
+        x, y = (i % cols) * cell, (i // cols) * (cell + head)
         if im is not None:
             t = im.copy()
             t.thumbnail((cell - 10, cell - 10))
-            S.paste(t, (x + (cell - t.width) // 2, y + 24 + (cell - t.height) // 2))
+            S.paste(t, (x + (cell - t.width) // 2, y + head + (cell - t.height) // 2))
         d.text((x + 6, y + 4), f"#{i}" + (f"  {labels[i]}" if labels else ""), fill="black")
+        if titles:
+            name = " ".join(str(titles[i] or "").encode("latin-1", "replace").decode("latin-1").split())
+            lines = textwrap.wrap(name, 40)
+            for k, part in enumerate(lines[:2]):
+                d.text((x + 6, y + 18 + 13 * k), part + ("..." if k == 1 and len(lines) > 2 else ""), fill="#444444")
     S.save(dest, quality=85)
 
 

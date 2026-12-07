@@ -299,12 +299,16 @@ def gather(run, searches):
         words = q.split()
         cands, errs, used = [], {}, q
         for q2 in [q] + [" ".join(words[:k]) for k in (3, 2) if len(words) > k]:        # nothing found: search wider
-            found, errs = sources.search(q2, n=8, sources=x.get("sources"))
+            found, errs = sources.search(q2, n=8, sources=x.get("sources"), min_edge=fetch.MIN_EDGE)
             ok = [c for c in found if sources.licence_kind(c.get("licence")) and (big(c) is None or big(c) >= fetch.MIN_EDGE)]
             by = {}
             for c in ok:
                 by.setdefault(c["source"], []).append(c)
-            cands, used = [by[n][k] for k in range(8) for n in by if k < len(by[n])][:12], q2       # the collections take turns
+            said = lambda c: sum(1 for w in q2.lower().split() if len(w) > 2 and w[:5] in str(c.get("title", "")).lower())
+            by = {n: sorted(v, key=lambda c: -said(c)) for n, v in by.items()}        # within a collection, a title that names what was asked for goes first
+            first = [v[0] for v in by.values()]                                       # every collection shows one picture
+            rest = [by[n][k] for k in range(1, 8) for n in by if k < len(by[n])]      # then the collections take turns,
+            cands, used = (first + sorted(rest, key=lambda c: -said(c)))[:12], q2     # those whose title names it ahead of the others
             if cands:
                 break
         def thumb(c):
@@ -317,7 +321,8 @@ def gather(run, searches):
         cands, thumbs = [c for c, _ in got], [t for _, t in got]
         cf.write_text(json.dumps({"query": q, "searched": used, "why": x.get("why", ""), "cands": cands, "errors": errs}, ensure_ascii=False, indent=1))
         if cands:
-            fetch.sheet(thumbs, run.dir / "photos" / f"{sid}_sheet.jpg", labels=[c["source"] + " " + fetch.edge_label(c) for c in cands])
+            fetch.sheet(thumbs, run.dir / "photos" / f"{sid}_sheet.jpg", labels=[c["source"] + " " + fetch.edge_label(c) for c in cands],
+                        titles=[c.get("title", "") for c in cands])
 
     with ThreadPoolExecutor(min(6, max(1, len(searches)))) as ex:
         list(ex.map(one, searches))
@@ -332,6 +337,18 @@ def sheet_rows(run, ids):
         where = f"`{run.rel(run.dir / 'photos' / (sid + '_sheet.jpg'))}`（0–{n - 1} 号）" if n else "没搜到够大又能用的图"
         rows += f"| `{sid}` | {c.get('query', '')} | {where} |\n"
     return rows
+
+
+def used_titles(run, d):
+    """what the collections call the pictures a design uses, one line each (for the look ticket)."""
+    rows = ""
+    for i, f in enumerate(d.get("fields") or []):
+        if f.get("surface") == "photo" and f.get("from"):
+            cf = run.dir / "photos" / f"{f['from']}.json"
+            cands = json.loads(cf.read_text()).get("cands") if cf.exists() else []
+            c = cands[f["pick"]] if isinstance(f.get("pick"), int) and 0 <= f["pick"] < len(cands or []) else {}
+            rows += f"  - 第 {i + 1} 块（{f['from']} #{f.get('pick')}）：{c.get('title') or '没有标题'}\n"
+    return rows or "  - （没有用真实素材）\n"
 
 
 def fetch_picks(run, designs):
@@ -640,7 +657,8 @@ def step_compose(run):
                              "first": first, "changed": sk.get("changed") if sk["id"] != first else None}
     run.log("preview")
     run.save()
-    print(ticket("m3_look.md", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n", revise=MAX_REVISE))
+    print(ticket("m3_look.md", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n", revise=MAX_REVISE,
+                 materials=used_titles(run, d)))
     return 0
 
 
