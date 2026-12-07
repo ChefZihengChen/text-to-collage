@@ -128,7 +128,7 @@
 | `fog` (color, light) | 雾面底片 | 看不清、还没定 |
 | `static` (color) | 屏幕雪花 | 噪声、没整理 |
 | `stars` (color, dust) | 星空 | 很远、很大、未知 |
-| `grid` (ink, ground, pitch) | 细方格纸 | 可以量、计划 |
+| `grid` (ink, ground, pitch) | 细方格纸（整张纸本身就是方格；要把网格线压在一张真实素材或别的表面上，用 forms 里的 `grid`） | 可以量、计划 |
 | `contour` (ink, ground, levels) | 等高线 | 摸底、地形、判断的层次 |
 | `rings` (ink, ground, center, pitch) | 年轮 / 水波 | 积累、时间、扩散 |
 | `fieldlines` (ink, ground, poles) | 磁力线 | 两极、影响、拉扯 |
@@ -158,6 +158,7 @@
 | `polygon` | `points` |
 | `repeat` | 成排的相同小形：`box`, `cols`, `rows`, `of: {一个形}`, `skip: [第几个不画]`, `stagger`；`"jitter": 0.6` 让每个偏离自己的格子一点，`"scale": [0.7, 1.4]` 让大小不一（不那么整齐） |
 | `group` | 同一个小形，一个一个亲手摆：`of: {一个形}`，`at: [[x, y], [x, y, 大小的倍数], [x, y, 倍数, 转的角度], …]`。要疏密不匀、有的叠在一起、有的压在分界上时用它 |
+| `grid` | 一层网格线：`box`（盖住哪里，可以只盖一块，也可以跨几块）, `pitch`（格子多大，短边的几分之几，如 0.06）, `rotate`。网格线自己是一层，压在它下面的东西上，写在压着它的形之前；线要细（`state` 里 `width` 3–6），可以按块换样子或在某一块上不画（`states`） |
 | `trail` | 过渡框：一块长方形从一处挪到另一处，中间几步的线框。`from`、`to` 写两块的序号（从 0 数），`count` 是中间几步。每一步转一点、挪一点、缩一点，几步的中心落在一条螺旋上；两块大小差得越多、转得越多，螺旋越明显（转 90° 缩到 0.62 倍就是黄金螺旋的比例，转 20° 约缩到 0.9 倍）。用 `outline`，线要细。写法：`{"shape": "trail", "from": 2, "to": 3, "count": 4, "state": {"style": "outline", "color": "accent", "width": 4}}`（2 和 3 是 fields 里两块的序号；也可以不指哪一块，直接写 `{"box": [x0, y0, x1, y1], "rotate": 角度}`） |
 
 `states`：按 fields 的顺序，每块一个状态；某一块不想画写 `{"style": "none"}`。

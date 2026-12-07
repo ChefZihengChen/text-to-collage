@@ -37,7 +37,7 @@ MAX_REVISE = 2                # times the Agent may redo the picture after stepp
 BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper gets a reminder (not a stop)
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
-SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "group", "trail")
+SHAPES = ("circle", "arc", "rect", "band", "wedge", "wave", "spiral", "path", "polygon", "repeat", "group", "grid", "trail")
 STYLES = ("solid", "outline", "dashed", "dotted", "ghost", "hatch", "glow", "broken", "emboss", "cut", "none")
 EDGES = ("clean", "flush", "torn", "reeded", "halftone", "warp")
 MIX_ZH = {"drawn": "全部程序画", "mixed": "真实素材和程序画的表面混用", "found": "以真实素材为主"}
@@ -219,6 +219,10 @@ def check_rendered(d, info, img):
     if share("grid") > GRID_MAX:
         R.append(f"{did}：方格纸占了画面的 {round(share('grid') * 100)}%。方格纸是最顺手的一种底，用多了每张图都像同一套；"
                  "看看这一块换成真实素材或别的质地是不是更贴原文")
+    lines = sum(max(0.0, min(1, b[2]) - max(0, b[0])) * max(0.0, min(1, b[3]) - max(0, b[1]))
+                for b in (f.get("box", [0, 0, 1, 1]) for f in d.get("forms") or [] if f.get("shape") == "grid"))
+    if lines > GRID_MAX:
+        R.append(f"{did}：网格线这一层盖了画面的 {round(min(lines, 1) * 100)}%。张张都铺网格，图就成了同一套；看看这张图是不是真的要它，或者只盖一块")
     for p in Q.check(img, info, final=False):
         P.append(f"{did}：{p}")
     return P, R
@@ -846,6 +850,8 @@ def cmd_skeletons(argv):
          "布局图上的灰只是为了把区域分清，不代表任何素材、颜色或明暗。",
          "- **原型不管每个区域用什么做。** 每个字母在这张图里是什么（一张照片、一幅版画、一种画出来的表面、一块实色……），由你读完原文、看完素材定。"
          "两张图用同一个原型，布局相近是应该的；它们的不同在每个字母是什么。",
+         "- **网格线自己是一层。** 方格、坐标格这类铺开的线，是压在一块东西上面的一层，不是那块东西的材质：它下面那一块照样要定是什么，"
+         "洒上去的形在它上面。有的原型里写了这一层（标着「可有可无」），是因为在现成的图上见过；不是每张图都要它。",
          "- **位置和大小是出发点。** 分界可以挪到素材里已有的一条线上，区域的大小可以跟着素材里的东西调，数量写了「几个」的由你定。层次不要丢：谁在底下、谁压着谁，成品里要看得出来。",
          "- **拿得松一点。** 找回来的素材明显更适合另一个原型，可以换一次，写明看到了什么。",
          "- **都不完全贴切**，挑最近的一个，照实写哪里不贴切。", "",

@@ -216,6 +216,16 @@ def polylines(shape, W, H):
                 one["rotate"] = one.get("rotate", 0) + a[3]
             out += polylines(one, W, H)
         return out
+    if k == "grid":                                      # a layer of grid lines lying over whatever is under its box
+        x0, y0, x1, y1 = shape.get("box", [0, 0, 1, 1])
+        X0, Y0, X1, Y1 = x0 * W, y0 * H, x1 * W, y1 * H
+        p = max(0.01, shape.get("pitch", 0.06)) * Smin
+        xs = list(np.arange(X0, X1 - 0.3 * p, p)) + [X1]
+        ys = list(np.arange(Y0, Y1 - 0.3 * p, p)) + [Y1]
+        segs = [((x, Y0), (x, Y1)) for x in xs] + [((X0, y), (X1, y)) for y in ys]
+        a, cx, cy = math.radians(shape.get("rotate", 0)), (X0 + X1) / 2, (Y0 + Y1) / 2
+        turn = lambda q: (cx + (q[0] - cx) * math.cos(a) - (q[1] - cy) * math.sin(a), cy + (q[0] - cx) * math.sin(a) + (q[1] - cy) * math.cos(a))
+        return [(np.array([turn(s), turn(e)], np.float64), False) for s, e in segs]
     if k == "trail":                                     # a rectangle caught in steps on its way from one sheet to another
         def rect(e):                                     # the steps turn, move and shrink together, so their centres lie on a logarithmic spiral
             x0, y0, x1, y1 = e["box"]
@@ -233,7 +243,7 @@ def polylines(shape, W, H):
             pts = [c + complex(dx, dy) * cmath.exp(1j * r) for dx, dy in ((-w, -h), (w, -h), (w, h), (-w, h))]
             out.append((np.array([[q.real, q.imag] for q in pts]), True))
         return out
-    raise ValueError(f"不认识的形 {k!r}，可用：circle arc rect band wedge wave spiral path polygon repeat group trail")
+    raise ValueError(f"不认识的形 {k!r}，可用：circle arc rect band wedge wave spiral path polygon repeat group grid trail")
 
 
 def _dash(pts, on, off):

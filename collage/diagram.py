@@ -9,6 +9,8 @@ A diagram spec is {"layers": [{"items": [item, ...]}, ...]}, bottom layer first,
   {"kind": "circle", "at": [x, y], "r": 0.1, "tone": "d"}          ("ring": true draws only its edge)
   {"kind": "line", "points": [[x, y], ...], "dashed": true, "width": 1}
   {"kind": "dot", "at": [x, y]}                                     where the accent sits
+  {"kind": "grid", "box": [x0, y0, x1, y1], "pitch": 0.07}          a layer of grid lines (a layer of its own, never a
+                                                                    region's material)
   any rect or circle may carry "per": [[ground box, tone, outlined], ...]: its look on each ground it lies on;
   a line may carry "per": [[ground box, width, dashed], ...]; any item may carry "labels": {"A": [x, y]}.
 """
@@ -76,6 +78,16 @@ def diagram(spec, size=(520, 520), only=None, labels=True, shadows=True, frame=T
         for it in layer["items"]:
             if it["kind"] == "line":
                 _line(im, it)
+                continue
+            if it["kind"] == "grid":
+                x0, y0, x1, y1 = it["box"]
+                p, dr = it.get("pitch", 0.07) * min(W, H), ImageDraw.Draw(im)
+                xs = [x0 * W + k * p for k in range(int((x1 - x0) * W / p + 0.7))] + [x1 * W - 1]
+                ys = [y0 * H + k * p for k in range(int((y1 - y0) * H / p + 0.7))] + [y1 * H - 1]
+                for x in xs:
+                    dr.line([(x, y0 * H), (x, y1 * H - 1)], fill=INK, width=max(1, W // 400))
+                for y in ys:
+                    dr.line([(x0 * W, y), (x1 * W - 1, y)], fill=INK, width=max(1, W // 400))
                 continue
             if it["kind"] == "dot":
                 x, y = it["at"]
