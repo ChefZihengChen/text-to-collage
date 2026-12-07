@@ -50,6 +50,22 @@ The nine pictures below were all made with it.
 
 You need Python 3.10 or later and a coding agent. I built and tested it in Claude Code.
 
+It is a standard Agent Skill, so it installs into any agent that reads them, including Claude Code, Codex, Cursor and Gemini CLI. Run this in your project folder:
+
+```bash
+npx skills add ChefZihengChen/text-to-collage
+```
+
+Then ask your agent:
+
+> Make a cover for this text: (paste your text)
+
+The first time, the skill checks for three Python libraries (Pillow, numpy and certifi). If one is missing, the agent asks before installing it. The finished pictures land in `text-to-collage/<name>/out/` inside your project.
+
+The instructions the program hands to the agent, and the reference docs, are written in Chinese. Agents read them and reply in your language.
+
+### From a clone
+
 ```bash
 git clone https://github.com/ChefZihengChen/text-to-collage.git
 ```
@@ -62,24 +78,18 @@ cd text-to-collage
 python3 -m pip install -r requirements.txt
 ```
 
-Run the demo first to confirm the setup works. It needs no agent, takes about 15 seconds, and draws 4 sample pictures.
+Run the demo to confirm the setup works. It needs no agent, takes about 15 seconds, and draws 4 sample pictures.
 
 ```bash
-python3 -m collage.make demo
+python3 skills/text-to-collage/scripts/run.py demo
 ```
 
-Then open Claude Code in this folder and say:
+Then open your agent in this folder and ask for a cover. `AGENTS.md` points it to the skill.
 
-> Make a cover for this text: (paste your text)
-
-The finished pictures are in `work/<name>/out/`. Other agents work too if you point them at `AGENTS.md` first. The agent has to be able to run `python3`, read and write files, and look at images.
-
-The instructions the program hands to the agent, and the docs, are written in Chinese. Agents read them and reply in your language.
-
-You can also skip the agent and write a design by hand. Follow [`docs/ABSTRACT.md`](docs/ABSTRACT.md) or edit one of the examples in `examples/abstract/`, then run:
+You can also skip the agent and write a design by hand. Follow [`ABSTRACT.md`](skills/text-to-collage/references/ABSTRACT.md) or edit one of the examples in `skills/text-to-collage/examples/abstract/`, then run:
 
 ```bash
-python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
+python3 skills/text-to-collage/scripts/run.py render skills/text-to-collage/examples/abstract/signal.json --out my-cover
 ```
 
 ## How it compares
@@ -117,7 +127,7 @@ The look is inspired by Anthropic's visual style, with its cut-paper shapes, vis
 
 A composition fixes the layout only: how many layers there are, which regions sit on each layer, and which region overlaps which. Material and color are decided separately for each picture, from the text and from what the agent found.
 
-<img src="docs/compositions.jpg" alt="Layout overview of the 14 compositions">
+<img src="skills/text-to-collage/references/compositions.jpg" alt="Layout overview of the 14 compositions">
 
 Run the same text twice and you get two different pictures, like the pair below. Each time, the agent lists a few compositions that fit and the program draws one, with better odds for those that are chosen less often.
 
@@ -133,7 +143,7 @@ Run the same text twice and you get two different pictures, like the pair below.
 - Before it makes anything, the agent says what relation it read in the text and lists 2 to 4 compositions that can show it.
 - The program draws one. The agent then looks for material, goes through everything it found, and decides what this picture will use.
 - After the first picture, the agent checks its own work and revises it at most twice.
-- `work/<name>/out/` holds `master.png` (2400×2400), five platform sizes (1.91:1, 16:9, 4:5, 3:4, 2.35:1), `CREDITS.md` and `report.html`. Each size is laid out separately, so nothing is cropped from the master.
+- `text-to-collage/<name>/out/` holds `master.png` (2400×2400), five platform sizes (1.91:1, 16:9, 4:5, 3:4, 2.35:1), `CREDITS.md` and `report.html`. Each size is laid out separately, so nothing is cropped from the master.
 - The whole run takes no more than 8 minutes.
 
 If any of these doesn't match what you see, please open an issue.
@@ -149,7 +159,7 @@ The program checks four things by measurement.
 
 ## The rules of the pictures
 
-Each picture shows one relation from the text. It is put together from two kinds of things: real material (paintings, prints, old photographs, objects) and print surfaces drawn by the program (paper, grid paper, contour lines, solid card), with flat geometric shapes laid on top. When the text carries strong feeling or a strong opinion, light and motion effects are added. The accent color appears once. The other colors are chosen from what the text is about, and there is no default palette. No words appear in the picture. The full rules are in [`docs/ABSTRACT.md`](docs/ABSTRACT.md), and [`docs/FOLDERS.md`](docs/FOLDERS.md) says what each folder holds (both in Chinese).
+Each picture shows one relation from the text. It is put together from two kinds of things: real material (paintings, prints, old photographs, objects) and print surfaces drawn by the program (paper, grid paper, contour lines, solid card), with flat geometric shapes laid on top. When the text carries strong feeling or a strong opinion, light and motion effects are added. The accent color appears once. The other colors are chosen from what the text is about, and there is no default palette. No words appear in the picture. The full rules are in [`ABSTRACT.md`](skills/text-to-collage/references/ABSTRACT.md), and [`docs/FOLDERS.md`](docs/FOLDERS.md) says what each folder holds (both in Chinese).
 
 ## When not to use it
 

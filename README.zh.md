@@ -50,6 +50,20 @@ Agent 会先读文字、选一种构图，再去开放馆藏里找素材。做�
 
 需要 Python 3.10 以上，还有一个会写代码的 Agent。我是在 Claude Code 里做的，也是在它里面测的。
 
+它是一个标准的 Agent Skill，读这种格式的 Agent 都能装，包括 Claude Code、Codex、Cursor 和 Gemini CLI。在你自己的项目文件夹里运行：
+
+```bash
+npx skills add ChefZihengChen/text-to-collage
+```
+
+然后跟你的 Agent 说：
+
+> 给下面这段文字做一张封面：（贴上你的文字）
+
+第一次用的时候，skill 会检查三个 Python 库（Pillow、numpy、certifi），缺了的话 Agent 会先问你再装。做好的图在你项目里的 `text-to-collage/<名字>/out/`。
+
+### 用 clone 的方式
+
 ```bash
 git clone https://github.com/ChefZihengChen/text-to-collage.git
 ```
@@ -62,22 +76,18 @@ cd text-to-collage
 python3 -m pip install -r requirements.txt
 ```
 
-装好后可以先跑一下示例，确认环境没问题。这一步不需要 Agent，大约 15 秒，会画出 4 张示例图。
+可以先跑一下示例，确认环境没问题。这一步不需要 Agent，大约 15 秒，会画出 4 张示例图。
 
 ```bash
-python3 -m collage.make demo
+python3 skills/text-to-collage/scripts/run.py demo
 ```
 
-然后在这个文件夹里打开 Claude Code，跟它说：
+然后在这个文件夹里打开你的 Agent，让它做封面。`AGENTS.md` 会把它带到 skill。
 
-> 给下面这段文字做一张封面：（贴上你的文字）
-
-做好的图在 `work/<名字>/out/` 里。用别的 Agent 也可以，让它先读 `AGENTS.md`。它需要能运行 `python3`、读写文件和看图片。
-
-想自己写设计、不经过 Agent 也可以。照 [`docs/ABSTRACT.md`](docs/ABSTRACT.md) 写一份设计（JSON），或者改 `examples/abstract/` 里的示例，然后运行：
+想自己写设计、不经过 Agent 也可以。照 [`ABSTRACT.md`](skills/text-to-collage/references/ABSTRACT.md) 写一份设计（JSON），或者改 `skills/text-to-collage/examples/abstract/` 里的示例，然后运行：
 
 ```bash
-python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
+python3 skills/text-to-collage/scripts/run.py render skills/text-to-collage/examples/abstract/signal.json --out my-cover
 ```
 
 ## 和别的做法比
@@ -115,7 +125,7 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 
 一种构图只规定布局，也就是分几层、每层有哪几块、哪块压在哪块上面。素材和颜色不在构图里，每张图根据文字和找到的素材另外决定。
 
-<img src="docs/compositions.jpg" alt="14 种构图的布局总览">
+<img src="skills/text-to-collage/references/compositions.jpg" alt="14 种构图的布局总览">
 
 同一段文字做两次，得到的图不一样，下面这两张就是。Agent 每次会列出几种合适的构图，程序从里面抽一种，平时较少被选到的构图抽中的机会更大。
 
@@ -131,7 +141,7 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 - Agent 动手之前，会先说它从文字里读到了什么关系，并列出 2 到 4 种能表现这个关系的构图。
 - 程序从中抽一种。之后 Agent 去找素材，把找到的都看一遍，再决定这张图用哪些。
 - 做完一张，Agent 会自己检查，有问题就改，最多改两次。
-- `work/<名字>/out/` 里有 `master.png`（2400×2400）、五个平台尺寸的图（1.91:1、16:9、4:5、3:4、2.35:1）、`CREDITS.md` 和 `report.html`。每个尺寸都是单独画的，不是从主图上裁出来的。
+- `text-to-collage/<名字>/out/` 里有 `master.png`（2400×2400）、五个平台尺寸的图（1.91:1、16:9、4:5、3:4、2.35:1）、`CREDITS.md` 和 `report.html`。每个尺寸都是单独画的，不是从主图上裁出来的。
 - 从开始到出图不超过 8 分钟。
 
 如果哪一条和你看到的不一样，请提 issue。
@@ -147,7 +157,7 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 
 ## 这套图的规则
 
-每张图只表现文字里的一个关系。画面由两类东西拼成，一类是真实素材（油画、版画、老照片、器物），一类是程序画的印刷表面（纸、方格纸、等高线、实色卡纸），上面再叠平涂的几何形。文字的情绪或观点很强时，会加上光和运动的效果。点睛色只用一处，其他颜色根据这段文字的内容来选，没有默认配色。画面上不放字。完整的规则见 [`docs/ABSTRACT.md`](docs/ABSTRACT.md)，仓库里各个文件夹是什么见 [`docs/FOLDERS.md`](docs/FOLDERS.md)。
+每张图只表现文字里的一个关系。画面由两类东西拼成，一类是真实素材（油画、版画、老照片、器物），一类是程序画的印刷表面（纸、方格纸、等高线、实色卡纸），上面再叠平涂的几何形。文字的情绪或观点很强时，会加上光和运动的效果。点睛色只用一处，其他颜色根据这段文字的内容来选，没有默认配色。画面上不放字。完整的规则见 [`ABSTRACT.md`](skills/text-to-collage/references/ABSTRACT.md)，仓库里各个文件夹是什么见 [`docs/FOLDERS.md`](docs/FOLDERS.md)。
 
 ## 什么时候别用它
 
