@@ -42,7 +42,9 @@ def check(img, info=None, final=True):
     w, h = img.size
     if final and max(w, h) < MIN_LONG_EDGE:
         P.append(f"分辨率不够：长边 {max(w, h)}px，要 ≥{MIN_LONG_EDGE}px")
-    _, share = blur_map(img)
+    share = (info or {}).get("blur_before_grain")
+    if share is None:
+        _, share = blur_map(img)
     if share > MAX_BLUR_SHARE:
         P.append(f"大面积模糊：画面约 {round(share * 100, 1)}% 的区域有形状、没有细节（上限 {round(MAX_BLUR_SHARE * 100)}%）。"
                  f"多半是真实素材被放大太多、素材本身虚焦，或光效（zoom_blur、streak、swirl）盖得太大")
@@ -57,6 +59,8 @@ def check(img, info=None, final=True):
 
 
 def report(img, info=None):
-    _, share = blur_map(img)
+    share = (info or {}).get("blur_before_grain")
+    if share is None:
+        _, share = blur_map(img)
     return {"size": list(img.size), "blur_share": round(share, 3), "photos": (info or {}).get("photos") or [],
             "real_share": (info or {}).get("real_share", 0.0)}

@@ -87,6 +87,40 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
+# ---------- light ----------
+# One light for the whole picture, up and to the left. Every drawn surface is a real sheet under it: its tooth
+# catches the light on one side and holds shadow on the other, and the sheet is a little brighter and warmer
+# toward the light, darker and cooler away from it. A surface that is evenly lit everywhere reads as plastic.
+
+LIGHT = (-0.62, -0.78)        # unit vector toward the light (x to the right, y down)
+
+
+def relief(height, strength):
+    """shade a height map by the light: slopes that face it brighten, the others darken. Mean about 0."""
+    gy, gx = np.gradient(np.asarray(height, np.float32))
+    s = -(gx * LIGHT[0] + gy * LIGHT[1])
+    return np.clip(s / (float(s.std()) + 1e-6), -3, 3) * strength
+
+
+def lit(img, seed, amount=1.0):
+    """the light falling across one sheet: brighter and warmer toward it, darker and cooler away, never quite even."""
+    h, w = img.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = (xx / max(w, 1) - 0.5) * LIGHT[0] + (yy / max(h, 1) - 0.5) * LIGHT[1]
+    t = np.clip(t * 1.3 + (fbm(h, w, 0.55 * max(h, w), seed + 41, 2) - 0.5) * 0.7, -1, 1) * amount
+    out = img * (1 + 0.075 * t)[..., None]
+    out[..., 0] += 0.012 * t
+    out[..., 2] -= 0.016 * t
+    return np.clip(out, 0, 1)
+
+
+def worn(h, w, u, seed, amount=1.0):
+    """what handling leaves on a sheet: a few rubbed streaks and soft patches. Returns ±, to add."""
+    rub = smooth(0.80, 0.97, value_noise(h, w, 5 * u, seed + 61, sx=26)) * smooth(0.45, 0.7, fbm(h, w, 340 * u, seed + 62, 2))
+    patch = fbm(h, w, 150 * u, seed + 63, 3) - 0.5
+    return (rub * 0.05 + patch * 0.035) * amount
+
+
 # ---------- grounds ----------
 
 def paper(h, w, u, seed, color="#EFEBE1", tooth=1.0, **_):
@@ -97,19 +131,20 @@ def paper(h, w, u, seed, color="#EFEBE1", tooth=1.0, **_):
     fib = r.standard_normal((h, w)).astype(np.float32)
     fib = np.asarray(Image.fromarray(fib, "F").resize((max(1, w // 6), h), Image.BILINEAR)
                      .resize((w, h), Image.BILINEAR), np.float32)
-    img = _add(img, mott * 0.05 * tooth + fib * 0.035 * tooth + grain(h, w, seed + 3, 0.022 * tooth))
+    pulp = fbm(h, w, max(2.0, 3.2 * u), seed + 11, 2, gain=0.7) + fib * 0.35          # the sheet's own height: pulp and fibres
+    img = _add(img, mott * 0.05 * tooth + fib * 0.03 * tooth + relief(pulp, 0.02 * tooth) + worn(h, w, u, seed, 0.5 * tooth)
+               + grain(h, w, seed + 3, 0.022 * tooth))
     flecks = (r.random((h, w)) > 1 - 0.00035 * tooth).astype(np.float32)
     flecks = _blur(flecks, max(0.6, 0.9 * u)) * 3
     return np.clip(img - np.clip(flecks, 0, 1)[..., None] * 0.25, 0, 1)
 
 
 def card(h, w, u, seed, color="#1E2126", **_):
-    """dense coloured card: even colour, tight grain, light falling from the top left."""
+    """dense coloured card: tight tooth, a few rubbed streaks; the light across it comes from make()."""
     img = _flat(h, w, color)
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    light = (1 - (xx / w * 0.6 + yy / h * 0.4)) - 0.5
-    return _add(img, light * 0.05 + (fbm(h, w, 260 * u, seed, 2) - 0.5) * 0.03 + grain(h, w, seed + 1, 0.02)
-                + grain(h, w, seed + 2, 0.012, 3))
+    tooth = fbm(h, w, max(2.0, 2.6 * u), seed + 11, 2, gain=0.7)                       # pressed fibre: finer than paper
+    return _add(img, (fbm(h, w, 260 * u, seed, 2) - 0.5) * 0.035 + relief(tooth, 0.016) + worn(h, w, u, seed)
+                + grain(h, w, seed + 1, 0.02) + grain(h, w, seed + 2, 0.012, 3))
 
 
 def stone(h, w, u, seed, color="#B9B4A8", **_):
@@ -120,7 +155,8 @@ def stone(h, w, u, seed, color="#B9B4A8", **_):
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     d = np.hypot(xx - w * 1.4, yy - h * 0.3) + (fbm(h, w, 300 * u, seed + 9, 2) - 0.5) * 60 * u
     saw = (np.sin(d / (9 * u)) * 0.5 + 0.5) ** 6
-    return _add(img, sp * 0.22 - pits * 0.14 + saw * 0.035 + grain(h, w, seed + 2, 0.03))
+    return _add(img, sp * 0.15 - pits * 0.12 + saw * 0.035 + relief(sp - pits * 0.5 + saw * 0.1, 0.06)
+                + grain(h, w, seed + 2, 0.03))
 
 
 def linen(h, w, u, seed, color="#D9D2C2", **_):
@@ -133,7 +169,8 @@ def linen(h, w, u, seed, color="#D9D2C2", **_):
     b = np.sin((yy - wob) * 2 * np.pi / p)
     weave = np.where(np.sin(xx * np.pi / p) * np.sin(yy * np.pi / p) > 0, a, b)
     thick = value_noise(h, w, 4 * u, seed + 3, sx=30) - 0.5
-    return _add(img, weave * 0.07 + thick * 0.07 + grain(h, w, seed + 1, 0.02))
+    return _add(img, weave * 0.04 + thick * 0.06 + relief(weave + thick * 1.5, 0.04) + worn(h, w, u, seed, 0.6)
+                + grain(h, w, seed + 1, 0.02))
 
 
 def riso(h, w, u, seed, color="#EFEBE1", ink="#27408B", angle=90, start=0.0, end=1.0, **_):
@@ -195,7 +232,7 @@ def _ground(h, w, u, seed, ground, color):
     g = dict(ground) if isinstance(ground, dict) else {"surface": ground or "paper"}
     if color and "color" not in g:
         g["color"] = color
-    return make(g, h, w, u, seed + 17)
+    return make(g, h, w, u, seed + 17, light=False)
 
 
 def _iso(f, levels, width, u, bold_every=0, bold=2.0):
@@ -400,10 +437,16 @@ SURFACES = {"paper": paper, "card": card, "stone": stone, "linen": linen, "riso"
             "halftone": halftone, "hatch": hatch, "marble": marble, "cells": cells, "spots": spots, "photo": photo}
 
 
-def make(spec, h, w, u, seed, root=None):
+UNLIT = ("photo", "fog", "static", "stars", "spots")       # these carry their own light
+
+
+def make(spec, h, w, u, seed, root=None, light=True):
     spec = dict(spec)
     name = spec.pop("surface")
     if name not in SURFACES:
         raise ValueError(f"不认识的表面 {name!r}，可用：{sorted(SURFACES)}")
     seed = spec.pop("seed", seed)
-    return SURFACES[name](h, w, u, seed, _root=root, **spec) if name == "photo" else SURFACES[name](h, w, u, seed, **spec)
+    if name == "photo":
+        return SURFACES[name](h, w, u, seed, _root=root, **spec)
+    img = SURFACES[name](h, w, u, seed, **spec)
+    return lit(img, seed) if light and name not in UNLIT else img

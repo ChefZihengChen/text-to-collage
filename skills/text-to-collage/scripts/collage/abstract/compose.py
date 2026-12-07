@@ -310,8 +310,17 @@ def apply_state(img, pl, st, vis, W, H, u, pal, seed, root=None):
     m = m * vis
     v3 = lambda a: a[..., None]
     if style in ("solid", "outline", "dashed", "dotted"):
+        a = st.get("alpha", 1.0)
         tex = 0.94 + 0.12 * S.value_noise(H, W, 5 * u, seed + 1)          # ink is never perfectly even
-        return img * (1 - v3(m * st.get("alpha", 1.0))) + col * v3(tex) * v3(m * st.get("alpha", 1.0))
+        if style == "solid" and wants_fill and a >= 0.95:                 # a filled shape is a piece of cut card lying on the sheet
+            d = max(1.0, 4 * u)
+            cast = np.clip(S._blur(_shift(m, d, d), 7 * u) * 0.34 + S._blur(m, max(0.8, 1.6 * u)) * 0.30, 0, 1) * (1 - m) * vis
+            img = img * (1 - v3(cast))                                    # its shadow, and the tight dark line where it touches
+            e = max(1.0, 1.6 * u)
+            rim = np.clip(m - _shift(m, e, e), 0, 1) * 0.07 - np.clip(m - _shift(m, -e, -e), 0, 1) * 0.06   # lit edge, shaded edge
+            tex = tex + S.relief(S.fbm(H, W, max(2.0, 2.6 * u), seed + 2, 2, gain=0.7), 0.016) + rim \
+                + (S.fbm(H, W, 220 * u, seed + 5, 2) - 0.5) * 0.05
+        return img * (1 - v3(m * a)) + np.clip(col * v3(tex), 0, 1) * v3(m * a)
     if style == "ghost":
         a = st.get("alpha", 0.28)
         return img * (1 - v3(m) * a) + img * col * v3(m) * a
@@ -487,4 +496,15 @@ def render(design, size=(2400, 2400), root=None, info=None):
     if info is not None:
         info["forms"] = cover
         info["size"] = [W, H]
-    return out
+        from . import quality                            # sharpness is measured before the grain goes on: grain must not hide blur
+        info["blur_before_grain"] = quality.blur_map(out)[1]
+    return film(out, u, seed)
+
+
+def film(im, u, seed):
+    """the last pass, over everything: grain as on a print or a negative, heaviest in the middle tones, in two sizes."""
+    a = _f(im)
+    H, W = a.shape[:2]
+    lum = a.mean(2)
+    g = S.grain(H, W, seed + 901, 0.026) + (S.grain(H, W, seed + 902, 0.016, 2.4 * u) if 2.4 * u > 1.2 else 0)
+    return _im(np.clip(a + (g * (0.5 + 2.2 * lum * (1 - lum)))[..., None], 0, 1))
