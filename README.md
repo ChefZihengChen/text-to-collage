@@ -16,7 +16,7 @@ Agent 像做拼贴的人那样做：先读懂文字，按文字里的关系从�
 要 Python 3.10 或更新。
 
 ```bash
-git clone <这个仓库的地址> collage-cover
+git clone https://github.com/ChefZihengChen/collage-cover.git
 ```
 
 ```bash
