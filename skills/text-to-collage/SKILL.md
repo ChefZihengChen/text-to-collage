@@ -15,7 +15,7 @@ compatibility: Needs Python 3.10+ with Pillow, numpy and certifi, internet acces
 
 第一次运行时程序如果说缺 Python 库：先问用户可不可以装，可以再运行它给的那一条安装命令。
 
-程序要上网搜素材。你的运行环境如果默认不让命令联网（沙箱），运行工单 1 之后的 `next` 时为这条命令申请联网权限；程序说【连不上素材库】就是没联上，申请到了再运行同一条命令，不要在没有素材的情况下做图。
+程序要上网搜素材。你的运行环境如果默认不让命令联网（沙箱），每一次运行 `next` 都为这条命令申请联网权限（第一次搜素材，后面下载素材）；程序说【连不上素材库】就是没联上，申请到了再运行同一条命令，不要在没有素材的情况下做图。
 
 1. 开始：`python3 <skill>/scripts/run.py start <文字文件> --id <名字>`，或 `python3 <skill>/scripts/run.py start --text "原文" --id <名字>`。程序打印工单 1。
 2. 工单 1（读、列候选构图、列素材）：读 `<skill>/references/ABSTRACT.md` 和构图库 `<skill>/references/COMPOSITIONS.md`，写 `text-to-collage/<名字>/brief.json`：读懂文字的卡片、摆得出文字里那种关系的 2–4 个候选原型（工单会点两个布局请你先试，摆不出的写进 `passed`）、6–10 条围着原文那一点找素材的检索词。运行 `python3 <skill>/scripts/run.py next <名字>`，程序在候选里按权重抽一个（平时少被列出的布局机会大一些），再去所有开放素材库里找，每条给一张候选表。

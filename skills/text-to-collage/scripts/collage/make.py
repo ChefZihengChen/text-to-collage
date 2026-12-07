@@ -673,12 +673,24 @@ def fetch_picks(run, designs):
             f["file"], f["_cand"] = str(dest.relative_to(run.dir)), n
             return None
         except Exception as ex:
+            if type(ex).__name__ in ("URLError", "gaierror", "TimeoutError", "ConnectionError", "ConnectionRefusedError", "ConnectionResetError", "timeout"):
+                net.append(f"{type(ex).__name__}: {ex}"[:110])       # the connection itself failed, not this one picture
             return f"{d['id']} 第 {i} 块：{sid} 的 {n} 号下载不了（{type(ex).__name__}）。换表上另一张"
 
     if not jobs:
         return []
+    net = []
     with ThreadPoolExecutor(min(6, len(jobs))) as ex:
-        return [p for p in ex.map(one, jobs) if p]
+        P = [p for p in ex.map(one, jobs) if p]
+    if P and len(net) == len(P):                         # every download that failed, failed at the connection: the command is offline
+        run.log("unreachable", downloads=len(P), error=net[0])
+        if run.state.get("lang") == "en":
+            return [f"[Cannot reach the open collections] {len(P)} pictures could not be downloaded because this command has no network access ({net[0]}). "
+                    "Nothing is wrong with the pictures you chose: do not pick others. In a sandbox each command may need network access of its own: "
+                    f"ask for it for this command and run {cmd_line()} next {run.name} again. If you cannot ask, or it is refused, tell the user this in English and ask them to allow network access."]
+        return [f"【连不上素材库】{len(P)} 张素材下载不了，是这条命令没有联上网（{net[0]}）。你选的图没有问题，不要换图。"
+                f"沙箱里每条命令的联网可能要单独申请：为这条命令申请联网，再运行 {cmd_line()} next {run.name}。申请不了或被拒绝，把这段原样告诉用户，请他们允许联网。"]
+    return P
 
 
 def credits(run, d):
@@ -877,6 +889,10 @@ def stop(run, why, what):
 
 
 def fail(run, step, problems, reminders=()):
+    if problems and all(str(x).startswith(("【连不上素材库】", "[Cannot reach")) for x in problems):
+        run.save()                                           # the command was offline: nothing to fix in the design, so no try is used up
+        print("\n".join(problems))
+        return 1
     n = run.state["tries"].get(step, 0) + 1
     run.state["tries"][step] = n
     run.log("failed", step=step, n=n, problems=problems[:8])
@@ -913,13 +929,13 @@ def step_read(run):
         if run.state.get("lang") == "en":
             print(f"[Cannot reach the open collections] All {len(got)} searches failed in every collection ({err[0]}: {str(err[1])[:90]}). "
                   "This is not an empty result: this machine cannot get online right now. The environment the agent runs in most likely has network access turned off.\n\n"
-                  f"If your environment lets you ask for network access for a command (a sandbox that needs approval to go online), ask for it now and run {cmd_line()} next {run.name} again. "
+                  f"If your environment lets you ask for network access for a command (a sandbox that needs approval to go online), ask for it now and run {cmd_line()} next {run.name} again; every later next downloads pictures and needs it too. "
                   "If you cannot ask, or it is refused, tell the user this in English and ask them to allow network access, then run the same command again. "
                   "Do not go on and make a picture without materials.")
         else:
             print(f"【连不上素材库】{len(got)} 条检索在每个素材库都没连上（{err[0]}：{str(err[1])[:90]}）。这不是没搜到，是这台机器现在上不了网："
                   "很可能是运行 Agent 的环境没有开联网权限。\n\n"
-                  f"如果你的运行环境可以为一条命令申请联网（沙箱里的命令要批准才能上网），现在就申请，然后再运行 {cmd_line()} next {run.name}。"
+                  f"如果你的运行环境可以为一条命令申请联网（沙箱里的命令要批准才能上网），现在就申请，然后再运行 {cmd_line()} next {run.name}；后面每一次 next 也要下载素材，同样要联网。"
                   "申请不了或被拒绝，把上面这段原样告诉用户，请他们允许联网，允许以后再运行同一条命令。不要在没有素材的情况下接着做图。")
         return 1
     sk = skeletons()[drawn["id"]]
