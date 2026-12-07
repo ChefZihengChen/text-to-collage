@@ -5,7 +5,7 @@ Every picture here was made by this tool. The real materials inside them are pub
 ## hero.jpg
 
 - Printer and Craftsman, Lewis Wickes Hine. CC0 (Art Institute of Chicago). https://www.artic.edu/artworks/212130
-- Interior of a factory building of Veljekset Åström Oy 1935 (JOKAKAL3B-3133).tif, Wikimedia Commons. CC BY 4.0 (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Interior_of_a_factory_building_of_Veljekset_%C3%85str%C3%B6m_Oy_1935_(JOKAKAL3B-3133).tif
+- Interior of a factory building of Veljekset Åström Oy, 1935 (JOKAKAL3B:3133), photographer not recorded; Finnish Heritage Agency, JOKA Journalistic Picture Archive, Kaleva collection. CC BY 4.0 (Wikimedia Commons; source record https://finna.fi/Record/museovirasto.232FBD672CFBC3F4129577E9CAE8CDBA). https://commons.wikimedia.org/wiki/File:Interior_of_a_factory_building_of_Veljekset_%C3%85str%C3%B6m_Oy_1935_(JOKAKAL3B-3133).tif
 - Camp Chesterfield general account ledger, 1910-1916 - DPLA - 206e8c73ecb9419118717c75562a2497 (page 132).jpg, Wikimedia Commons. Public domain (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Camp_Chesterfield_general_account_ledger,_1910-1916_-_DPLA_-_206e8c73ecb9419118717c75562a2497_(page_132).jpg
 
 ## wall-01.jpg
