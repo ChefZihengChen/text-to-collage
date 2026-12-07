@@ -538,6 +538,20 @@ def _font(size):
         return ImageFont.load_default()
 
 
+def _cjk_font(size):
+    """a font on this machine that can write Chinese, or None. Looked up, never bundled."""
+    from PIL import ImageFont
+    for f in ("/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/STHeiti Medium.ttc",
+              "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf",
+              "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+              "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"):
+        try:
+            return ImageFont.truetype(f, size)
+        except OSError:
+            continue
+    return None
+
+
 def outputs(d, out, root):
     """master + every platform size, each drawn on its own (nothing is cut off); returns the quality report."""
     out.mkdir(parents=True, exist_ok=True)
@@ -961,7 +975,8 @@ def cmd_skeletons(argv):
     src = pathlib.Path(argv[argv.index("--sketches") + 1]) if "--sketches" in argv else SKETCHES
     drawn = {sid: json.loads((src / f"{sid}.json").read_text()) for sid in lib if (src / f"{sid}.json").exists()}
     if drawn:
-        cell, pad, top, cols = 360, 14, 34, 5
+        cell, pad, top, cols = 360, 14, 34, 7
+        cjk = _cjk_font(18)                                  # the names are Chinese; without such a font, ids only
         rows_n = -(-len(drawn) // cols)
         sh = Image.new("RGB", (cols * (cell + pad) + pad, rows_n * (cell + top + pad) + pad), "#FFFFFF")
         dr = ImageDraw.Draw(sh)
@@ -970,7 +985,7 @@ def cmd_skeletons(argv):
             old.unlink()
         for k, (sid, spec) in enumerate(drawn.items()):
             x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
-            dr.text((x + 2, y + 4), f"{sid}  {lib[sid]['name']}", fill="black", font=_font(18))
+            dr.text((x + 2, y + 4), f"{sid}  {lib[sid]['name']}" if cjk else sid, fill="black", font=cjk or _font(18))
             DG.sheet(spec).save(ROOT / "docs" / "compositions" / f"{sid}.jpg", quality=90)
             sh.paste(DG.diagram(spec, (cell, cell)), (x, y + top))
         sh.save(ROOT / "docs" / "compositions.jpg", quality=88)
