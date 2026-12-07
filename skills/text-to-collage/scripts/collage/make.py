@@ -1,22 +1,25 @@
-"""One abstract collage from a text, in three tickets (docs/ABSTRACT.md).
+"""One abstract collage from a text, in three tickets (references/ABSTRACT.md).
 
-  python3 -m collage.make start <text file> [--id name]      (or: start --text "..." --id name)
-  python3 -m collage.make next <name>                         check what the Agent wrote, do the next step
-  python3 -m collage.make status <name>
-  python3 -m collage.make render <design.json> [--out dir]    draw a design directly, no Agent (all sizes)
-  python3 -m collage.make demo                                draw the bundled examples: checks the install
-  python3 -m collage.make skeletons                           rebuild docs/COMPOSITIONS.md and docs/compositions.jpg
-  python3 -m collage.make weights <run folders>               refit how much each prototype is favoured in the draw
-  python3 -m collage.make gate                                the "done" hook
+  python3 <skill>/scripts/run.py start <text file> [--id name]      (or: start --text "..." --id name)
+  python3 <skill>/scripts/run.py next <name>                         check what the Agent wrote, do the next step
+  python3 <skill>/scripts/run.py status <name>
+  python3 <skill>/scripts/run.py render <design.json> [--out dir]    draw a design directly, no Agent (all sizes)
+  python3 <skill>/scripts/run.py demo                                draw the bundled examples: checks the install
+  python3 <skill>/scripts/run.py skeletons                           rebuild references/COMPOSITIONS.md and the layout diagrams
+  python3 <skill>/scripts/run.py weights <run folders>               refit how much each prototype is favoured in the draw
+  python3 <skill>/scripts/run.py gate                                the "done" hook
+
+<skill> is the folder this program lives in (SKILL.md, scripts/, references/, examples/). It reads its own files from
+there. What it makes goes into the folder the command is run from: <project>/text-to-collage/<name>/.
 
 Three tickets, in the order someone making a collage works: read the text, list the compositions in the library
-(collage/skeletons/) that can carry the relation the text is about (the program draws one of them; layouts that are seldom listed get a larger chance)
+(scripts/collage/skeletons/) that can carry the relation the text is about (the program draws one of them; layouts that are seldom listed get a larger chance)
 and say what to look for; look at what
 the open collections gave and make ONE picture on that composition; step back, look at it, revise at most twice.
 The Agent decides everything about the picture; the program searches, draws, checks what can be measured
 (sizes, sharpness, licences, the countable rules) and writes the report.
 """
-import base64, datetime as dt, html, io, json, pathlib, random, re, secrets, shutil, sys, time
+import base64, datetime as dt, html, io, json, os, pathlib, random, re, secrets, shlex, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -24,10 +27,14 @@ from PIL import Image, ImageDraw, ImageFilter
 from .abstract import compose as C, quality as Q, surfaces as S
 from . import diagram as DG
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-WORK = ROOT / "work"
-TICKETS = pathlib.Path(__file__).resolve().parent / "tickets"
-SKEL = pathlib.Path(__file__).resolve().parent / "skeletons"      # what the Agent reads of each prototype: words only
+PKG = pathlib.Path(__file__).resolve().parent
+HOME = PKG.parent.parent          # the skill folder: SKILL.md, scripts/, references/, examples/. Read from, never written to by a run
+REF = HOME / "references"         # what the Agent reads: ABSTRACT.md, COMPOSITIONS.md, the layout diagrams
+EXAMPLES = HOME / "examples" / "abstract"
+BASE = pathlib.Path(os.environ.get("TEXT_TO_COLLAGE_DIR") or pathlib.Path.cwd()).resolve()   # the user's project: where the command is run
+WORK = BASE / "text-to-collage"   # everything a run makes lands here, one folder per picture
+TICKETS = PKG / "tickets"
+SKEL = PKG / "skeletons"      # what the Agent reads of each prototype: words only
 WEIGHTS = SKEL / "weights.json"   # how much each prototype is favoured: {"point": {...}, "draw": {...}}; 1 where nothing is written
 LINES = SKEL / "lines.npz"    # per prototype, where the lines of its drawn example are (see structure()); no design is shipped
 SKETCHES = WORK / "sketches"  # the drawn examples themselves: kept out of the repository, so no Agent can copy one
@@ -57,9 +64,7 @@ def now():
 class Run:
     def __init__(self, name):
         p = pathlib.Path(name)
-        self.dir = p if p.is_absolute() or p.parts[:1] == ("work",) and (ROOT / p).exists() else WORK / p.name
-        if not self.dir.is_absolute():
-            self.dir = ROOT / self.dir
+        self.dir = p if p.is_absolute() else BASE / p if len(p.parts) > 1 and (BASE / p).exists() else WORK / p.name
         self.sf = self.dir / "make.json"
         self.state = json.loads(self.sf.read_text()) if self.sf.exists() else None
 
@@ -79,7 +84,23 @@ class Run:
         return round((t(lg[-1]["t"]) - t(lg[0]["t"])).total_seconds() / 60, 1)
 
     def rel(self, p):
-        return str(pathlib.Path(p).relative_to(ROOT)) if str(p).startswith(str(ROOT)) else str(p)
+        return shown(p)
+
+
+def shown(p):
+    """a path the way the Agent should type it: from the project folder when it lies inside it, else in full."""
+    p = pathlib.Path(p)
+    for q in (p, p.resolve()):
+        try:
+            return str(q.relative_to(BASE))
+        except ValueError:
+            pass
+    return str(p)
+
+
+def cmd_line():
+    """the command that runs this program, as the Agent should type it from the project folder."""
+    return "python3 " + shlex.quote(shown(HOME / "scripts" / "run.py"))
 
 
 def skeletons():
@@ -102,6 +123,7 @@ def letters_of(sk):
 
 def ticket(name, **vars):
     t = (TICKETS / name).read_text()
+    vars = {"cmd": cmd_line(), "ref": shown(REF), **vars}
     for k, v in vars.items():
         t = t.replace("{{" + k + "}}", str(v))
     return t
@@ -199,7 +221,7 @@ def check_brief(brief, pointed=()):
     else:
         ids = [c.get("id") for c in cs]
         if any(i not in lib for i in ids):
-            P.append("candidates 里的 id 写构图库里的编号（" + " ".join(lib) + "，见 docs/COMPOSITIONS.md）")
+            P.append("candidates 里的 id 写构图库里的编号（" + " ".join(lib) + f"，见 {shown(REF / 'COMPOSITIONS.md')}）")
         elif len(set(ids)) != len(ids):
             P.append("candidates 里有重复的编号：每个候选是一个不同的构图")
         elif not all(str(c.get("how", "")).strip() for c in cs):
@@ -653,8 +675,8 @@ def fail(run, step, problems, reminders=()):
     run.save()
     if n >= MAX_FIX:
         return stop(run, f"「{step}」改了 {MAX_FIX} 次还是没通过：" + "；".join(problems[:4]),
-                    "换一段文字再试，或者照 docs/ABSTRACT.md 手写一份设计后用 python3 -m collage.make render 直接画")
-    print(f"没通过（第 {n} 次，最多 {MAX_FIX} 次）。改下面这些，再运行 python3 -m collage.make next {run.name}：\n")
+                    f"换一段文字再试，或者照 {shown(REF / 'ABSTRACT.md')} 手写一份设计后用 {cmd_line()} render 直接画")
+    print(f"没通过（第 {n} 次，最多 {MAX_FIX} 次）。改下面这些，再运行 {cmd_line()} next {run.name}：\n")
     for p in problems:
         print("- " + p)
     for r in reminders:
@@ -721,7 +743,7 @@ def step_compose(run):
             run.log("gathered", searches=len(more))
             run.save()
             print("加搜的素材在这里，打开看：\n\n| id | 检索词 | 候选表 |\n|---|---|---|\n" + sheet_rows(run, [x["id"] for x in more])
-                  + f"\n看完把 `{run.rel(f)}` 写完（去掉 more），再运行 python3 -m collage.make next {run.name}。")
+                  + f"\n看完把 `{run.rel(f)}` 写完（去掉 more），再运行 {cmd_line()} next {run.name}。")
             return 0
     P, R = [], []
     mat, sk, d = data.get("material"), data.get("skeleton"), data.get("design")
@@ -746,7 +768,7 @@ def step_compose(run):
         if sk["id"] != first and not str(sk.get("changed") or "").strip():
             P.append(f"程序抽中的原型是 {first}，这里写的是 {sk['id']}。换原型可以，在 skeleton.changed 里写素材里看到了什么让你换")
     if not isinstance(d, dict):
-        P.append("design 没写：这张图的设计（一个对象，写法见 docs/ABSTRACT.md 第二部分）")
+        P.append(f"design 没写：这张图的设计（一个对象，写法见 {shown(REF / 'ABSTRACT.md')} 第二部分）")
     if P:
         return fail(run, "做一张图", P)
     d["id"] = "设计"
@@ -823,7 +845,7 @@ def step_look(run):
         f.unlink()
         left = MAX_REVISE - run.state.get("revised", 0)
         print(f"改过的图画好了：`{run.rel(run.dir / 'look.jpg')}`。打开再退后看一次，重新写 `{run.rel(f)}`（seen、why 照这一版写）：\n"
-              f"- 可以交了：revise 写 null，运行 python3 -m collage.make next {run.name} 出成品；\n"
+              f"- 可以交了：revise 写 null，运行 {cmd_line()} next {run.name} 出成品；\n"
               + (f"- 还有明显的毛病：再写 revise（还能改 {left} 次），然后运行 next。" if left else "- 已经改满 2 次，这一版就是成品，不要再写 revise。"))
         return 0
     if real_count(d) and look.get("photos_checked") is not True:
@@ -847,8 +869,8 @@ def step_look(run):
     ex, like = lines_of(sk.get("id")), None
     if ex is not None:
         like = round(alike(structure(d), ex), 2)
-    if (ROOT / "docs" / "compositions" / f"{sk.get('id')}.jpg").exists():
-        shutil.copy(ROOT / "docs" / "compositions" / f"{sk['id']}.jpg", out / "skeleton.jpg")
+    if (REF / "compositions" / f"{sk.get('id')}.jpg").exists():
+        shutil.copy(REF / "compositions" / f"{sk['id']}.jpg", out / "skeleton.jpg")
     if run.state.get("revised") and (run.dir / "preview_v0.jpg").exists():
         Image.open(run.dir / "preview_v0.jpg").resize((440, 440), Image.LANCZOS).save(out / "first.jpg", quality=88)
     run.state["step"] = "done"
@@ -870,7 +892,7 @@ def step_look(run):
 # ---------- commands ----------
 
 def _activate(run):
-    WORK.mkdir(exist_ok=True)
+    WORK.mkdir(parents=True, exist_ok=True)
     ACTIVE.write_text(run.name)
 
 
@@ -886,7 +908,7 @@ def cmd_start(argv):
     else:
         files = [a for a in argv if not a.startswith("--") and (argv.index(a) == 0 or argv[argv.index(a) - 1] not in ("--id",))]
         if not files:
-            raise SystemExit("用法：python3 -m collage.make start <文字文件> [--id 名字]，或 start --text \"原文\" [--id 名字]")
+            raise SystemExit(f"用法：{cmd_line()} start <文字文件> [--id 名字]，或 start --text \"原文\" [--id 名字]")
         text = pathlib.Path(files[0]).read_text()
     text = text.strip()
     if text.startswith("---") and text.count("---") >= 2:
@@ -951,7 +973,7 @@ def cmd_render(argv):
 
 def cmd_demo(argv):
     out = WORK / "demo"
-    ex = sorted((ROOT / "examples" / "abstract").glob("*.json"))
+    ex = sorted(EXAMPLES.glob("*.json"))
     t0 = time.time()
     bad = 0
     for f in ex:
@@ -964,13 +986,13 @@ def cmd_demo(argv):
         p = Q.check(im, info)
         bad += bool(p)
         print(f"{f.stem}: {im.size[0]}×{im.size[1]} " + ("通过" if not p else "没过：" + "；".join(p)))
-    print(f"{len(ex)} 张示例画在 {out}/，用时 {round(time.time() - t0, 1)} 秒。" + ("安装没问题。" if ex and not bad else ""))
+    print(f"{len(ex)} 张示例画在 {shown(out)}/，用时 {round(time.time() - t0, 1)} 秒。" + ("安装没问题。" if ex and not bad else ""))
     return 1 if bad or not ex else 0
 
 
 def cmd_skeletons(argv):
-    """rebuild what the Agent reads of the composition library: docs/COMPOSITIONS.md from collage/skeletons/*.json
-    (words), and the layout diagrams from the diagram specs (collage/diagram.py) in --sketches <folder>."""
+    """rebuild what the Agent reads of the composition library: references/COMPOSITIONS.md from scripts/collage/skeletons/*.json
+    (words), and the layout diagrams from the diagram specs (scripts/collage/diagram.py) in --sketches <folder>."""
     lib = skeletons()
     src = pathlib.Path(argv[argv.index("--sketches") + 1]) if "--sketches" in argv else SKETCHES
     drawn = {sid: json.loads((src / f"{sid}.json").read_text()) for sid in lib if (src / f"{sid}.json").exists()}
@@ -980,19 +1002,19 @@ def cmd_skeletons(argv):
         rows_n = -(-len(drawn) // cols)
         sh = Image.new("RGB", (cols * (cell + pad) + pad, rows_n * (cell + top + pad) + pad), "#FFFFFF")
         dr = ImageDraw.Draw(sh)
-        (ROOT / "docs" / "compositions").mkdir(exist_ok=True)
-        for old in (ROOT / "docs" / "compositions").glob("k*.jpg"):
+        (REF / "compositions").mkdir(exist_ok=True)
+        for old in (REF / "compositions").glob("k*.jpg"):
             old.unlink()
         for k, (sid, spec) in enumerate(drawn.items()):
             x, y = pad + (k % cols) * (cell + pad), pad + (k // cols) * (cell + top + pad)
             dr.text((x + 2, y + 4), f"{sid}  {lib[sid]['name']}" if cjk else sid, fill="black", font=cjk or _font(18))
-            DG.sheet(spec).save(ROOT / "docs" / "compositions" / f"{sid}.jpg", quality=90)
+            DG.sheet(spec).save(REF / "compositions" / f"{sid}.jpg", quality=90)
             sh.paste(DG.diagram(spec, (cell, cell)), (x, y + top))
-        sh.save(ROOT / "docs" / "compositions.jpg", quality=88)
+        sh.save(REF / "compositions.jpg", quality=88)
         np.savez_compressed(LINES, **{sid: _edges(DG.diagram(spec, (240, 240), labels=False, shadows=False, frame=False), 240).astype(np.uint8)
                                       for sid, spec in drawn.items()})
     L = ["# 构图库", "",
-         "一张图先从这里列出几个摆得出原文那一点的构图原型，程序在里面抽一个，再去找素材。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/` 生成，不要手改。", "",
+         "一张图先从这里列出几个摆得出原文那一点的构图原型，程序在里面抽一个，再去找素材。这份文档由程序的 `skeletons` 命令从 `scripts/collage/skeletons/` 生成，不要手改。布局图和它在同一个文件夹里。", "",
          "## 怎么用", "",
          "- **一个布局摆得出好几种关系，一种关系也有好几个布局可去。** 先问：这段文字最要紧的那一点，是什么和什么的关系？"
          "一件事在变、两边对照、从很多里出一个、指出一点、一股力、盖着和露出来、几样东西并列……然后把摆得出这种关系的布局都找出来。"
@@ -1000,10 +1022,10 @@ def cmd_skeletons(argv):
          "- **列 2–4 个候选，用哪一个由程序抽。** 所以每一个候选都得是你愿意做的：不要列一个真想用的，再配几个凑数。"
          "候选之间不排名次。同一段文字做两次，可以是两个不同的构图，这是有意的。",
          "- **少有人想到的布局，程序会多给一点机会。** 有几个布局谁都顺手，另几个很少被想到。所以每张图开始时程序点两个布局请你先试"
-         "（摆不出原文那一点就不列，写一句为什么）；抽的时候，平时少被列出的布局权重大一些。权重在 `collage/skeletons/weights.json`，"
-         "是拿一批文字的候选名单算出来的（`python3 -m collage.make weights`），可以用你自己的文字重算。",
+         "（摆不出原文那一点就不列，写一句为什么）；抽的时候，平时少被列出的布局权重大一些。权重在 `scripts/collage/skeletons/weights.json`，"
+         "是拿一批文字的候选名单算出来的（程序的 `weights` 命令），可以用你自己的文字重算。",
          "- **原型只定布局，布局是分层的。** 拼贴是一层压一层做出来的：每个原型写的是有几层、每层上有哪几个区域、谁压着谁。"
-         "每个原型有一张布局图 `docs/compositions/<编号>.jpg`：左边是各层叠在一起的样子，右边是每一层单独的样子，从最底下往上编号。全部原型的总览在 `docs/compositions.jpg`。",
+         "每个原型有一张布局图 `compositions/<编号>.jpg`（和这份文档同一个文件夹）：左边是各层叠在一起的样子，右边是每一层单独的样子，从最底下往上编号。全部原型的总览在 `compositions.jpg`。",
          "- **字母只是区域的名字。** A、B、C 是不同的东西；C1、C2、C3 是同一样东西出现几次（或同一样东西的几种样子）。"
          "布局图上的灰只是为了把区域分清，不代表任何素材、颜色或明暗。",
          "- **原型不管每个区域用什么做。** 每个字母在这张图里是什么（一张照片、一幅版画、一种画出来的表面、一块实色……），由你读完原文、看完素材定。"
@@ -1017,19 +1039,19 @@ def cmd_skeletons(argv):
     L += [f"| `{sid}` | {sk['name']} | {'<br>'.join(sk['says'])} |" for sid, sk in lib.items()]
     for sid, sk in lib.items():
         L += ["", f"## {sid}　{sk['name']}", "", "这个布局摆得出的关系（见过的例子，不是全部）：", ""] + [f"- {x}" for x in sk["says"]]
-        L += ["", f"布局图：`docs/compositions/{sid}.jpg`。从最底下一层往上：", ""]
+        L += ["", f"布局图：`compositions/{sid}.jpg`。从最底下一层往上：", ""]
         L += [f"{n}. {x}" for n, x in enumerate(sk["layers"], 1)]
         if sk.get("seen"):
             L += ["", "在现成的图上见过的（只是例子，不是要照着做的）：", ""] + [f"- {x}" for x in sk["seen"]]
         L += ["", f"要小心的：{sk['care']}"]
-    (ROOT / "docs" / "COMPOSITIONS.md").write_text("\n".join(L) + "\n")
-    print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md" + (f"；{len(drawn)} 张布局图：docs/compositions.jpg、docs/compositions/、{LINES.name}" if drawn else "（没有布局图的原稿，图没有重画）"))
+    (REF / "COMPOSITIONS.md").write_text("\n".join(L) + "\n")
+    print(f"{len(lib)} 个原型：{shown(REF / 'COMPOSITIONS.md')}" + (f"；{len(drawn)} 张布局图：compositions.jpg、compositions/、{LINES.name}" if drawn else "（没有布局图的原稿，图没有重画）"))
     return 0
 
 
 def cmd_weights(argv):
-    """fit the draw weights from the candidate lists of earlier runs, and write collage/skeletons/weights.json.
-      python3 -m collage.make weights <run folder or brief.json> ... [--point] [--cap 6]
+    """fit the draw weights from the candidate lists of earlier runs, and write scripts/collage/skeletons/weights.json.
+      run.py weights <run folder or brief.json> ... [--point] [--cap 6]
     --point also uses the result for which prototypes ticket 1 points at."""
     cap = float(argv[argv.index("--cap") + 1]) if "--cap" in argv else WEIGHT_CAP
     paths = [pathlib.Path(a) for k, a in enumerate(argv) if not a.startswith("--") and (k == 0 or argv[k - 1] != "--cap")]
@@ -1047,14 +1069,14 @@ def cmd_weights(argv):
     listed = {i: sum(i in l for l in lists) for i in lib}
     data = {"about": "How much each prototype is favoured. draw: its weight when one of an Agent's candidates is drawn. "
                      "point: how often ticket 1 asks the Agent to try it on the text. Fitted with "
-                     "`python3 -m collage.make weights <runs>` so that, over those texts, every prototype is expected about "
+                     "`run.py weights <runs>` so that, over those texts, every prototype is expected about "
                      "equally often; 1 where nothing is written. Delete this file for equal chances.",
             "fitted_on": len(lists), "cap": cap, "point": w if "--point" in argv else old.get("point") or {}, "draw": w}
     WEIGHTS.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(f"{len(lists)} 份候选名单，平均每个原型该被用到 {len(lists) / len(lib):.1f} 次。")
     for i in lib:
         print(f"  {i}  被列出 {listed[i]:>3} 次  权重 {w[i]:>5}  期望被用到 {e[i]:.1f} 次")
-    print(f"写进了 {WEIGHTS.relative_to(ROOT)}" + ("（点名也用这组权重）" if "--point" in argv else ""))
+    print(f"写进了 {shown(WEIGHTS)}" + ("（点名也用这组权重）" if "--point" in argv else ""))
     return 0
 
 
@@ -1077,7 +1099,7 @@ def cmd_gate(argv):
             run.save()
             if h["blocks"] <= 3:
                 print(f"还没做完，不能结束：{run.name} " + {"read": "在工单 1：写好 brief.json", "compose": "在工单 2：写好 design.json", "look": "在工单 3：写好 look.json"}[st["step"]]
-                      + f"，然后运行 python3 -m collage.make next {run.name}", file=sys.stderr)
+                      + f"，然后运行 {cmd_line()} next {run.name}", file=sys.stderr)
                 code = 2
     return code
 

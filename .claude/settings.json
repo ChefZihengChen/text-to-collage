@@ -3,7 +3,10 @@
     "Stop": [
       {
         "hooks": [
-          {"type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 -m collage.make gate"}
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 skills/text-to-collage/scripts/run.py gate"
+          }
         ]
       }
     ]

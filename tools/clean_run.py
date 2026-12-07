@@ -2,8 +2,9 @@
 
   python3 tools/clean_run.py <text file> --id <name> [--model claude-opus-5-5] [--effort high] [--timeout 90] [--say "one more sentence"]
 
-Copies the tool (no work/, no project memory, no workspace notes) into an empty temp folder, and runs plain `claude -p` with the fixed start prompt (prompts/start_v2.md) on the
-user's subscription. Permissions are scoped (edits, the collage commands, reading, sub-Agents), never bypassed.
+Makes an empty temp project, installs the skill into it the way a user's installer would (a copy of
+skills/text-to-collage/ at .claude/skills/text-to-collage/, nothing else from this repository: no hook, no CLAUDE.md),
+and runs plain `claude -p` with the fixed start prompt (prompts/start_v3.md) on the user's subscription. Permissions are scoped (edits, the collage commands, reading, sub-Agents), never bypassed.
 Afterwards the run folder is copied back to work/clean/<name>/ together with clean_run.json: the time it took,
 the model, the claude version, the Agent's last message, and the user-level settings that still applied
 (names only, not their content).
@@ -11,10 +12,10 @@ the model, the claude version, the Agent's last message, and the user-level sett
 import datetime as dt, json, pathlib, shutil, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-COPY = ["collage", "docs", "spec", "examples", "prompts", ".claude/settings.json", ".claude/skills",
-        "AGENTS.md", "CLAUDE.md", "README.md", "requirements.txt"]
-TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Agent", "Task",
-         "Bash(python3 -m collage.make:*)", "Bash(python3 -m collage.make *)"]
+SKILL = "skills/text-to-collage"                      # in this repository
+INSTALLED = ".claude/skills/text-to-collage"          # in the user's project
+TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Agent", "Task", "Skill",
+         f"Bash(python3 {INSTALLED}/scripts/run.py:*)", f"Bash(python3 {INSTALLED}/scripts/run.py *)"]
 
 
 def user_settings():
@@ -47,16 +48,9 @@ def main(argv):
     if text.startswith("---"):                  # test files carry front matter; a real user pastes only the text
         text = text.split("---", 2)[2].strip()
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="collage-clean-"))
-    for rel in COPY:
-        src = ROOT / rel
-        if not src.exists():
-            continue
-        (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
-        if src.is_dir():
-            shutil.copytree(src, tmp / rel, ignore=shutil.ignore_patterns("__pycache__"))
-        else:
-            shutil.copy(src, tmp / rel)
-    tpl = (ROOT / "prompts" / "start_v2.md").read_text()
+    (tmp / INSTALLED).parent.mkdir(parents=True)
+    shutil.copytree(ROOT / SKILL, tmp / INSTALLED, ignore=shutil.ignore_patterns("__pycache__"))
+    tpl = (ROOT / "prompts" / "start_v3.md").read_text()
     say = argv[argv.index("--say") + 1] if "--say" in argv else ""      # one more sentence a user might add, before the text
     head, body = tpl.split("-->", 1)[1].strip().split("{{text}}", 1)
     prompt = head.rstrip() + (say and "\n" + say) + "\n\n" + text + body
@@ -88,13 +82,14 @@ def main(argv):
                 elif c.get("name") == "Bash":
                     ran.append(str(i.get("command", ""))[:200])
     dest.parent.mkdir(parents=True, exist_ok=True)
-    runs = [p for p in (tmp / "work").iterdir() if p.is_dir() and p.name != "demo"] if (tmp / "work").exists() else []
+    made = tmp / "text-to-collage"
+    runs = [p for p in made.iterdir() if p.is_dir() and p.name != "demo"] if made.exists() else []
     if runs:
         shutil.copytree(runs[0], dest)
     else:
         dest.mkdir()
     info = {"id": rid, "started": started, "minutes": minutes, "model": model, "effort": effort, "claude": ver,
-            "exit": code, "prompt_version": "start_v2", "temp": str(tmp), "run_folder": runs[0].name if runs else None,
+            "exit": code, "prompt_version": "start_v3", "temp": str(tmp), "run_folder": runs[0].name if runs else None,
             "result": res.get("result") if isinstance(res, dict) else None,
             "num_turns": res.get("num_turns") if isinstance(res, dict) else None,
             "said": say, "opened": opened, "ran": ran, "stderr_tail": (err or "")[-1500:], "user_settings": user_settings()}

@@ -1,5 +1,6 @@
 .env
 work/
+/text-to-collage/
 __pycache__/
 *.pyc
 .DS_Store
