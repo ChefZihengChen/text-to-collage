@@ -64,4 +64,3 @@
 
 - `eval/RUBRIC.md`：评分表
 - `eval/inputs/`：测试文本
-- `bakeoff/`：早期的 fal 调用原型，只作参考，不是默认后端
