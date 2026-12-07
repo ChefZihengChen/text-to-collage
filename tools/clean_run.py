@@ -1,6 +1,6 @@
 """Run the tool once the way a real user would, in a clean place.
 
-  python3 tools/clean_run.py <text file> --id <name> [--model claude-opus-5-5] [--effort high] [--timeout 90] [--say "one more sentence"]
+  python3 tools/clean_run.py <text file> --id <name> [--model claude-opus-5-5] [--effort high] [--timeout 90] [--say "one more sentence"] [--prompt start_v3_en]
 
 Makes an empty temp project, installs the skill into it the way a user's installer would (a copy of
 skills/text-to-collage/ at .claude/skills/text-to-collage/, nothing else from this repository: no hook, no CLAUDE.md),
@@ -50,7 +50,8 @@ def main(argv):
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="collage-clean-"))
     (tmp / INSTALLED).parent.mkdir(parents=True)
     shutil.copytree(ROOT / SKILL, tmp / INSTALLED, ignore=shutil.ignore_patterns("__pycache__"))
-    tpl = (ROOT / "prompts" / "start_v3.md").read_text()
+    pv = argv[argv.index("--prompt") + 1] if "--prompt" in argv else "start_v3"   # start_v3_en: the same sentence, said in English
+    tpl = (ROOT / "prompts" / f"{pv}.md").read_text()
     say = argv[argv.index("--say") + 1] if "--say" in argv else ""      # one more sentence a user might add, before the text
     head, body = tpl.split("-->", 1)[1].strip().split("{{text}}", 1)
     prompt = head.rstrip() + (say and "\n" + say) + "\n\n" + text + body
@@ -89,7 +90,7 @@ def main(argv):
     else:
         dest.mkdir()
     info = {"id": rid, "started": started, "minutes": minutes, "model": model, "effort": effort, "claude": ver,
-            "exit": code, "prompt_version": "start_v3", "temp": str(tmp), "run_folder": runs[0].name if runs else None,
+            "exit": code, "prompt_version": pv, "temp": str(tmp), "run_folder": runs[0].name if runs else None,
             "result": res.get("result") if isinstance(res, dict) else None,
             "num_turns": res.get("num_turns") if isinstance(res, dict) else None,
             "said": say, "opened": opened, "ran": ran, "stderr_tail": (err or "")[-1500:], "user_settings": user_settings()}

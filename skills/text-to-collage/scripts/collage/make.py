@@ -129,7 +129,7 @@ def letters_of(sk):
 
 def ticket(name, **vars):
     t = (TICKETS / name).read_text()
-    vars = {"cmd": cmd_line(), "ref": shown(REF), **vars}
+    vars = {"cmd": cmd_line(), "ref": shown(REF), "lang_note": "", **vars}
     for k, v in vars.items():
         t = t.replace("{{" + k + "}}", str(v))
     return t
@@ -206,6 +206,18 @@ def draw_skeleton(run, brief):
                          "chances": {i: round(p, 2) for i, p in ch.items()}, "seed": seed}
     (run.dir / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=1))
     return brief["skeleton"]
+
+
+def lang_of(text):
+    """"zh" when the text is written in Chinese, otherwise "en": what the user reads (report page, credits, the
+    closing messages) follows the language of the text they gave."""
+    letters = [c for c in text if c.isalpha()]
+    cjk = sum(1 for c in letters if "\u4e00" <= c <= "\u9fff")
+    return "zh" if letters and cjk / len(letters) >= 0.1 else "en"
+
+
+LANG_NOTE = ("**The text is in English, so the user reads English.** Every sentence you write for a person in this ticket's file "
+             "(aim, relation, mood, how, why, letters, fit, idea, seen and the like) is written in English. Keys, ids and codes stay as they are. Where a ticket asks for 「不用」, write 'not used' and the reason.\n\n")
 
 
 def real_count(d):
@@ -504,7 +516,8 @@ def sheet_rows(run, ids):
         cf = run.dir / "photos" / f"{sid}.json"
         c = json.loads(cf.read_text()) if cf.exists() else {}
         n = len(c.get("cands") or [])
-        where = f"`{run.rel(run.dir / 'photos' / (sid + '_sheet.jpg'))}`（0–{n - 1} 号）" if n else "没搜到够大又能用的图"
+        where = (f"`{run.rel(run.dir / 'photos' / (sid + '_sheet.jpg'))}`（0–{n - 1} 号）" if n else
+                 f"素材库没连上（{'、'.join(c['errors'])}），不是没搜到" if c.get("errors") and len(c["errors"]) >= 3 else "没搜到够大又能用的图")
         rows += f"| `{sid}` | {c.get('query', '')} | {where} |\n"
     return rows
 
@@ -562,18 +575,27 @@ def credits(run, d):
     return out
 
 
-def credits_md(cr):
+def credits_md(cr, lang="zh"):
     from .sources import licence_kind
-    L = ["# 素材出处", ""]
+    en = lang == "en"
+    L = ["# Credits" if en else "# 素材出处", ""]
     if not cr:
-        return "\n".join(L + ["这张图全部由程序画出，没有用别人的素材，不需要署名。", ""])
-    L += ["下面的真实素材都是公有领域、CC0 或 CC BY。CC BY 的按许可署名。其余部分由程序画出。", ""]
+        return "\n".join(L + ["This picture was drawn entirely by the program. It uses no one else's material and needs no credit." if en
+                              else "这张图全部由程序画出，没有用别人的素材，不需要署名。", ""])
+    L += ["The found materials below are in the public domain, CC0 or CC BY. CC BY items are credited as their licence asks. Everything else was drawn by the program." if en
+          else "下面的真实素材都是公有领域、CC0 或 CC BY。CC BY 的按许可署名。其余部分由程序画出。", ""]
     for c in cr:
-        L += [f"## 第 {c['field']} 块", "", f"- 标题：{c['title']}", f"- 作者 / 来源：{c['author'] or c['credit']}",
-              f"- 素材库：{c['source']}（编号 {c['id']}）", f"- 授权：{c['licence']}", f"- 原页面：{c['page']}"]
+        who = c["author"] or c["credit"]
+        if en:
+            L += [f"## Piece {c['field']}", "", f"- Title: {c['title']}", f"- Author / source: {who}",
+                  f"- Collection: {c['source']} (id {c['id']})", f"- Licence: {c['licence']}", f"- Page: {c['page']}"]
+        else:
+            L += [f"## 第 {c['field']} 块", "", f"- 标题：{c['title']}", f"- 作者 / 来源：{who}",
+                  f"- 素材库：{c['source']}（编号 {c['id']}）", f"- 授权：{c['licence']}", f"- 原页面：{c['page']}"]
         if licence_kind(c["licence"]) == "by":
-            L.append(f"- 署名：“{c['title']}” by {c['author'] or c['credit']}, {c['licence'].split(' (')[0]}"
-                     + (f"（{c['licence_url']}）" if c["licence_url"] else "") + f"，来源 {c['page']}；有裁切和调色")
+            lic = c["licence"].split(" (")[0]
+            L.append(f"- Credit line: “{c['title']}” by {who}, {lic}" + (f" ({c['licence_url']})" if c["licence_url"] else "") + f", from {c['page']}; cropped and toned" if en
+                     else f"- 署名：“{c['title']}” by {who}, {lic}" + (f"（{c['licence_url']}）" if c["licence_url"] else "") + f"，来源 {c['page']}；有裁切和调色")
         L.append("")
     return "\n".join(L)
 
@@ -654,30 +676,45 @@ def outputs(d, out, root):
     return rep, problems
 
 
-LABELS = {"square_1x1": "正方形 1:1", "link_1.91x1": "链接卡片 1.91:1", "x_16x9": "X 16:9", "portrait_4x5": "竖图 4:5",
-          "xhs_3x4": "小红书 3:4", "wechat_2.35x1": "公众号头图 2.35:1"}
+LABELS = {"square_1x1": ("正方形 1:1", "Square 1:1"), "link_1.91x1": ("链接卡片 1.91:1", "Link card 1.91:1"), "x_16x9": ("X 16:9", "X 16:9"),
+          "portrait_4x5": ("竖图 4:5", "Portrait 4:5"), "xhs_3x4": ("小红书 3:4", "Portrait 3:4"), "wechat_2.35x1": ("公众号头图 2.35:1", "Banner 2.35:1")}
+MIX_EN = {"drawn": "all drawn by the program", "mixed": "found materials mixed with drawn surfaces", "found": "mostly found materials"}
 
 
 def report_html(run, d, card, rep, cr, text):
     e = lambda x: html.escape(str(x))
+    en = run.state.get("lang") == "en"
+    t = lambda zh, eng: eng if en else zh
     mins = run.minutes()
     blur = rep["square_1x1"]["blur_share"]
-    rows = "".join(f'<figure><img src="sizes/{n}.jpg" loading="lazy"><figcaption>{e(LABELS[n])} · {rep[n]["size"][0]}×{rep[n]["size"][1]}</figcaption></figure>'
+    rows = "".join(f'<figure><img src="sizes/{n}.jpg" loading="lazy"><figcaption>{e(LABELS[n][en])} · {rep[n]["size"][0]}×{rep[n]["size"][1]}</figcaption></figure>'
                    for n in C.SIZES if n != "square_1x1")
-    crs = "".join(f"<li>第 {c['field']} 块：{e(c['title'])}，{e(c['author'] or c['credit'])}，{e(c['licence'])}，<a href='{e(c['page'])}'>原页面</a></li>" for c in cr) \
-        or "<li>全部由程序画出，没有用别人的素材。</li>"
+    crs = "".join((f"<li>Piece {c['field']}: {e(c['title'])}, {e(c['author'] or c['credit'])}, {e(c['licence'])}, <a href='{e(c['page'])}'>page</a></li>" if en else
+                   f"<li>第 {c['field']} 块：{e(c['title'])}，{e(c['author'] or c['credit'])}，{e(c['licence'])}，<a href='{e(c['page'])}'>原页面</a></li>") for c in cr) \
+        or t("<li>全部由程序画出，没有用别人的素材。</li>", "<li>Drawn entirely by the program; no one else's material was used.</li>")
     mat, sk, looks = run.state.get("material") or {}, run.state.get("skeleton") or {}, run.state.get("looks") or []
     nreal, share = real_count(d), rep["square_1x1"].get("real_share", 0)
-    mixline = (f"{MIX_ZH[mix_of(d)]}：真实素材 {nreal} 块，占画面约 {round(share * 100)}%，其余由程序画出"
-               if nreal else "全部程序画：没有用真实素材")
-    skline = f"{sk.get('id', '')} {sk.get('name', '')}：{sk.get('why', '')}"
-    if len(sk.get("drawn_from") or []) > 1:
-        skline += f"（候选是 {'、'.join(sk['drawn_from'])}，程序按权重抽中 {sk.get('first', '')}）"
-    if sk.get("changed"):
-        skline += f"（抽中的是 {sk.get('first', '')}，看完素材换的：{sk['changed']}）"
+    if en:
+        mixline = (f"{MIX_EN[mix_of(d)].capitalize()}: {nreal} found piece{'s' if nreal != 1 else ''}, about {round(share * 100)}% of the picture; the rest was drawn by the program"
+                   if nreal else "All drawn by the program: no found material")
+        skline = f"{sk.get('id', '')} {sk.get('name_en') or sk.get('name', '')}: {sk.get('why', '')}"
+        if len(sk.get("drawn_from") or []) > 1:
+            skline += f" (candidates: {', '.join(sk['drawn_from'])}; the program drew {sk.get('first', '')} by weight)"
+        if sk.get("changed"):
+            skline += f" (drawn: {sk.get('first', '')}; changed after looking at the materials: {sk['changed']})"
+        lookline = "; ".join(f"look {k + 1}: {x.get('seen', '')} ({x.get('why', '')})" for k, x in enumerate(looks))
+    else:
+        mixline = (f"{MIX_ZH[mix_of(d)]}：真实素材 {nreal} 块，占画面约 {round(share * 100)}%，其余由程序画出"
+                   if nreal else "全部程序画：没有用真实素材")
+        skline = f"{sk.get('id', '')} {sk.get('name', '')}：{sk.get('why', '')}"
+        if len(sk.get("drawn_from") or []) > 1:
+            skline += f"（候选是 {'、'.join(sk['drawn_from'])}，程序按权重抽中 {sk.get('first', '')}）"
+        if sk.get("changed"):
+            skline += f"（抽中的是 {sk.get('first', '')}，看完素材换的：{sk['changed']}）"
+        lookline = "；".join(f"第 {k + 1} 次看：{x.get('seen', '')}（{x.get('why', '')}）" for k, x in enumerate(looks))
     nrev = run.state.get("revised", 0)
-    lookline = "；".join(f"第 {k + 1} 次看：{x.get('seen', '')}（{x.get('why', '')}）" for k, x in enumerate(looks))
-    first = f'<figure><img src="first.jpg"><figcaption>改之前的第一版</figcaption></figure>' if nrev and (run.dir / "out" / "first.jpg").exists() else ""
+    first = f'<figure><img src="first.jpg"><figcaption>{t("改之前的第一版", "The first version, before it was revised")}</figcaption></figure>' if nrev and (run.dir / "out" / "first.jpg").exists() else ""
+    sep = " " if en else "　"
     page = f"""<!doctype html><meta charset="utf-8"><title>{e(run.name)}</title>
 <style>body{{font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;margin:0;background:#f4f2ed;color:#1b1b1a}}
 main{{max-width:1240px;margin:0 auto;padding:36px 28px 80px}}h1{{font-size:22px;margin:0 0 20px}}h2{{font-size:16px;margin:34px 0 10px}}
@@ -688,26 +725,26 @@ img{{max-width:100%;display:block;border-radius:4px}}table{{border-collapse:coll
 .sk{{display:flex;gap:18px;align-items:flex-start;margin-top:12px}}.sk figure{{width:440px;flex:none}}
 .ok{{color:#1c6b3a}}.no{{color:#a8321e}}@media(max-width:800px){{.two{{grid-template-columns:1fr}}}}</style><main>
 <h1>{e(run.name)}</h1>
-<div class="two"><div><h2 style="margin-top:0">文字</h2><div class="text">{e(text)}</div></div>
-<div><h2 style="margin-top:0">拼贴</h2><img src="master.png"></div></div>
-<h2>这张图画的是什么</h2>
-<table><tr><td>对准原文的</td><td>{e(card.get('aim',''))}</td></tr><tr><td>这一点里的关系</td><td>{e(card.get('relation',''))}</td></tr>
-<tr><td>构图原型</td><td>{e(skline)}</td></tr>
-<tr><td>布局图上的各个区域，这张图里是什么</td><td>{'<br>'.join(f"<b>{e(k)}</b>　{e(v)}" for k, v in (sk.get('letters') or {}).items())}</td></tr>
-<tr><td>布局哪里跟着素材挪了</td><td>{e(sk.get('fit', ''))}</td></tr>
-<tr><td>看完素材后的判断</td><td>{e(mat.get('why', ''))}</td></tr>
-<tr><td>这张图的素材</td><td>{e(mixline)}</td></tr>
-<tr><td>画法</td><td>{e(d.get('idea',''))}</td></tr>
-<tr><td>退后看</td><td>{e(lookline)}；改了 {nrev} 次</td></tr></table>
-<div class="sk"><figure><img src="skeleton.jpg"><figcaption>这个原型的布局图：左边各层叠在一起，右边每层单独，从底下往上编号；灰色只为分清区域</figcaption></figure>{first}</div>
-<h2>量得出来的检查</h2>
-<table><tr><td>用时</td><td class="{'ok' if mins <= LIMIT_MIN else 'no'}">{mins} 分钟（上限 {LIMIT_MIN} 分钟）</td></tr>
-<tr><td>主图像素</td><td class="ok">{rep['square_1x1']['size'][0]}×{rep['square_1x1']['size'][1]}</td></tr>
-<tr><td>大面积模糊</td><td class="{'ok' if blur <= Q.MAX_BLUR_SHARE else 'no'}">{round(blur*100,1)}% 的画面有形状没细节（上限 {round(Q.MAX_BLUR_SHARE*100)}%）</td></tr>
-<tr><td>各尺寸</td><td class="ok">每个尺寸单独画，不是从主图裁的，没有东西被切掉</td></tr>
-<tr><td>画两次是同一张</td><td class="{'ok' if rep.get('same_twice') else 'no'}">{'是' if rep.get('same_twice') else '不是'}</td></tr></table>
-<h2>各平台尺寸</h2><div class="sizes">{rows}</div>
-<h2>素材出处</h2><ul>{crs}</ul></main>"""
+<div class="two"><div><h2 style="margin-top:0">{t("文字", "Text")}</h2><div class="text">{e(text)}</div></div>
+<div><h2 style="margin-top:0">{t("拼贴", "Collage")}</h2><img src="master.png"></div></div>
+<h2>{t("这张图画的是什么", "What the picture shows")}</h2>
+<table><tr><td>{t("对准原文的", "The point it takes from the text")}</td><td>{e(card.get('aim',''))}</td></tr><tr><td>{t("这一点里的关系", "The relation in that point")}</td><td>{e(card.get('relation',''))}</td></tr>
+<tr><td>{t("构图原型", "Composition")}</td><td>{e(skline)}</td></tr>
+<tr><td>{t("布局图上的各个区域，这张图里是什么", "What each region of the layout is in this picture")}</td><td>{'<br>'.join(f"<b>{e(k)}</b>{sep}{e(v)}" for k, v in (sk.get('letters') or {}).items())}</td></tr>
+<tr><td>{t("布局哪里跟着素材挪了", "Where the layout moved to follow the materials")}</td><td>{e(sk.get('fit', ''))}</td></tr>
+<tr><td>{t("看完素材后的判断", "The call made after looking at the materials")}</td><td>{e(mat.get('why', ''))}</td></tr>
+<tr><td>{t("这张图的素材", "What it is made of")}</td><td>{e(mixline)}</td></tr>
+<tr><td>{t("画法", "How it is put together")}</td><td>{e(d.get('idea',''))}</td></tr>
+<tr><td>{t("退后看", "Stepping back")}</td><td>{e(lookline)}{t(f"；改了 {nrev} 次", f"; revised {nrev} time{'s' if nrev != 1 else ''}")}</td></tr></table>
+<div class="sk"><figure><img src="skeleton.jpg"><figcaption>{t("这个原型的布局图：左边各层叠在一起，右边每层单独，从底下往上编号；灰色只为分清区域", "The layout of this composition: all layers together on the left, each layer on its own on the right, numbered from the bottom up. The greys only tell the regions apart.")}</figcaption></figure>{first}</div>
+<h2>{t("量得出来的检查", "Measured checks")}</h2>
+<table><tr><td>{t("用时", "Time")}</td><td class="{'ok' if mins <= LIMIT_MIN else 'no'}">{t(f"{mins} 分钟（上限 {LIMIT_MIN} 分钟）", f"{mins} minutes (limit {LIMIT_MIN})")}</td></tr>
+<tr><td>{t("主图像素", "Master size")}</td><td class="ok">{rep['square_1x1']['size'][0]}×{rep['square_1x1']['size'][1]}</td></tr>
+<tr><td>{t("大面积模糊", "Blur")}</td><td class="{'ok' if blur <= Q.MAX_BLUR_SHARE else 'no'}">{t(f"{round(blur*100,1)}% 的画面有形状没细节（上限 {round(Q.MAX_BLUR_SHARE*100)}%）", f"{round(blur*100,1)}% of the picture has shape without detail (limit {round(Q.MAX_BLUR_SHARE*100)}%)")}</td></tr>
+<tr><td>{t("各尺寸", "Sizes")}</td><td class="ok">{t("每个尺寸单独画，不是从主图裁的，没有东西被切掉", "Each size is drawn on its own, not cropped from the master; nothing is cut off")}</td></tr>
+<tr><td>{t("画两次是同一张", "Same picture when drawn twice")}</td><td class="{'ok' if rep.get('same_twice') else 'no'}">{t('是', 'yes') if rep.get('same_twice') else t('不是', 'no')}</td></tr></table>
+<h2>{t("各平台尺寸", "Platform sizes")}</h2><div class="sizes">{rows}</div>
+<h2>{t("素材出处", "Credits")}</h2><ul>{crs}</ul></main>"""
     (run.dir / "out" / "report.html").write_text(page)
 
 
@@ -718,7 +755,8 @@ def stop(run, why, what):
     run.log("stopped")
     run.save()
     _deactivate(run)
-    print(f"【停下了】{why}\n\n可以怎么办：{what}\n\n把上面这段原样告诉用户。")
+    print(f"【停下了】{why}\n\n可以怎么办：{what}\n\n" + ("Tell the user the two paragraphs above in English: what stopped the run and what they can do. Keep the meaning, drop nothing."
+                                                      if run.state.get("lang") == "en" else "把上面这段原样告诉用户。"))
     return 1
 
 
@@ -751,11 +789,26 @@ def step_read(run):
         return fail(run, "读文字选构图", P)
     drawn = draw_skeleton(run, brief)
     gather(run, brief["searches"])
+    got = [json.loads(q.read_text()) for q in (run.dir / "photos" / f"{x['id']}.json" for x in brief["searches"]) if q.exists()]
+    if got and not any(c.get("cands") for c in got) and all(c.get("errors") for c in got):    # not "nothing found": nothing could be reached
+        err = next(iter(got[0]["errors"].items()))
+        run.log("unreachable", searches=len(got), error=f"{err[0]}: {err[1]}"[:160])
+        run.save()
+        if run.state.get("lang") == "en":
+            print(f"[Cannot reach the open collections] All {len(got)} searches failed in every collection ({err[0]}: {str(err[1])[:90]}). "
+                  "This is not an empty result: this machine cannot get online right now. The environment the agent runs in most likely has network access turned off.\n\n"
+                  f"Tell the user this in English and ask them to allow network access. When they have, run {cmd_line()} next {run.name} again. "
+                  "Do not go on and make a picture without materials.")
+        else:
+            print(f"【连不上素材库】{len(got)} 条检索在每个素材库都没连上（{err[0]}：{str(err[1])[:90]}）。这不是没搜到，是这台机器现在上不了网："
+                  "很可能是运行 Agent 的环境没有开联网权限。\n\n"
+                  f"把上面这段原样告诉用户，请他们允许联网。允许以后再运行 {cmd_line()} next {run.name}。不要在没有素材的情况下接着做图。")
+        return 1
     sk = skeletons()[drawn["id"]]
     run.state["step"] = "compose"
     run.log("gathered", searches=len(brief["searches"]), drawn=drawn["id"], drawn_from=drawn["drawn_from"], chances=drawn["chances"])
     run.save()
-    print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
+    print(ticket("m2_compose.md", lang_note=LANG_NOTE if run.state.get("lang") == "en" else "", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
                  letters="、".join(letters_of(sk)), cands="、".join(drawn["drawn_from"]), how=drawn["why"],
                  limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"], fields_max=sk.get("fields_max", FIELDS_MAX)))
     return 0
@@ -812,7 +865,7 @@ def step_compose(run):
             P.append(f"skeleton.letters 没写全：{sk['id']} 的布局图上有 {'、'.join(need)} 这几个区域，每个字母写一条：这张图里它是什么。"
                      "布局里写了可有可无的，不用就写「不用」和原因")
         else:
-            used = {k: re.sub(r"\s+", "", str(lt[k])) for k in need if not str(lt[k]).strip().startswith("不用")}
+            used = {k: re.sub(r"\s+", "", str(lt[k])) for k in need if not str(lt[k]).strip().lower().startswith(("不用", "not used", "unused"))}
             same = [(x, y) for x in used for y in used if x < y and used[x] == used[y]]
             if same:
                 P.append(f"skeleton.letters 里 {same[0][0]} 和 {same[0][1]} 写的是同一样东西。不同的字母是不同的东西；"
@@ -839,13 +892,13 @@ def step_compose(run):
     shutil.copy(run.dir / "preview.jpg", run.dir / "preview_v0.jpg")
     run.state["step"] = "look"
     run.state["material"] = mat
-    run.state["skeleton"] = {"id": sk["id"], "name": lib[sk["id"]]["name"], "why": brief["skeleton"].get("why", ""), "fit": sk.get("fit", ""),
+    run.state["skeleton"] = {"id": sk["id"], "name": lib[sk["id"]]["name"], "name_en": lib[sk["id"]].get("name_en", ""), "why": brief["skeleton"].get("why", ""), "fit": sk.get("fit", ""),
                              "letters": sk.get("letters") or {},
                              "first": first, "changed": sk.get("changed") if sk["id"] != first else None,
                              "drawn_from": brief["skeleton"].get("drawn_from") or [first], "seed": brief["skeleton"].get("seed")}
     run.log("preview")
     run.save()
-    print(ticket("m3_look.md", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n", revise=MAX_REVISE,
+    print(ticket("m3_look.md", lang_note=LANG_NOTE if run.state.get("lang") == "en" else "", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n", revise=MAX_REVISE,
                  materials=used_titles(run, d)))
     return 0
 
@@ -917,7 +970,7 @@ def step_look(run):
         return fail(run, "出成品", problems + ["在 look.json 里写 revise（改过的整份设计，把没过的那一块换掉或改小）再运行 next；这次不算在两次修改里"])
     run.state.setdefault("looks", []).append({"seen": look["seen"], "why": look["why"], "revised": False})
     cr = credits(run, d)
-    (out / "CREDITS.md").write_text(credits_md(cr))
+    (out / "CREDITS.md").write_text(credits_md(cr, run.state.get("lang", "zh")))
     sk = run.state.get("skeleton") or {}
     (out / "design.json").write_text(json.dumps({"card": card, "skeleton": sk, "design": clean(d)}, ensure_ascii=False, indent=1))
     ex, like = lines_of(sk.get("id")), None
@@ -939,7 +992,8 @@ def step_look(run):
     print(f"做完了。用时 {mins} 分钟" + ("" if mins <= LIMIT_MIN else f"（超过了 {LIMIT_MIN} 分钟的上限，照实告诉用户）") + "。\n"
           f"- 主图：{run.rel(out / 'master.png')}（2400×2400）\n- 各平台尺寸：{run.rel(out / 'sizes')}/\n"
           f"- 报告页：{run.rel(out / 'report.html')}\n- 素材出处：{run.rel(out / 'CREDITS.md')}\n\n"
-          f"回报用户一行：构图（{sk.get('name', '')}）｜ 画面一句话 ｜ 用时 {mins} 分钟；再给出报告页路径。")
+          + (f"Report to the user in English, one line: composition ({sk.get('name_en') or sk.get('name', '')}) | the picture in one sentence | {mins} minutes; then the path of the report page."
+             if run.state.get("lang") == "en" else f"回报用户一行：构图（{sk.get('name', '')}）｜ 画面一句话 ｜ 用时 {mins} 分钟；再给出报告页路径。"))
     return 0
 
 
@@ -977,14 +1031,14 @@ def cmd_start(argv):
         raise SystemExit(f"{run.rel(run.dir)} 已经存在，换一个 --id")
     run.dir.mkdir(parents=True)
     (run.dir / "text.md").write_text(text)
-    run.state = {"step": "read", "done": False, "tries": {}, "log": [], "seed": secrets.randbelow(2 ** 32)}
+    run.state = {"step": "read", "done": False, "tries": {}, "log": [], "seed": secrets.randbelow(2 ** 32), "lang": lang_of(text)}
     run.state["pointed"] = point_at(run.state["seed"])
     lib = skeletons()
     run.log("start", pointed=run.state["pointed"])
     run.save()
     _activate(run)
     shown = text if len(text) <= 6000 else text[:6000] + f"\n\n……（全文 {len(text)} 字，在 {run.rel(run.dir / 'text.md')}，读完再做）"
-    print(ticket("m1_read.md", run=run.name, dir=run.rel(run.dir), text=shown, limit=LIMIT_MIN,
+    print(ticket("m1_read.md", lang_note=LANG_NOTE if run.state.get("lang") == "en" else "", run=run.name, dir=run.rel(run.dir), text=shown, limit=LIMIT_MIN,
                  pointed=" 和 ".join(f"`{i}`（{lib[i]['name']}）" for i in run.state["pointed"])))
     return 0
 
