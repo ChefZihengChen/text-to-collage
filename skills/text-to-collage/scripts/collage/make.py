@@ -53,6 +53,7 @@ BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper
 MATERIALS = ("paper", "card", "linen", "stone", "marble")   # drawn sheets that imitate a material
 SIM_MAX = 0.0395                  # a drawn sheet showing more texture than this reads as a real material (see texture_of)
 SIM_SHARE = 0.15                  # a real picture may lie on such a sheet with no more than this much of itself
+ORDER_MIN = 0.03                  # a thing the prototype says is covered counts as lying on top when this much of it does
 SUBJECT_MIN = 0.4                 # the subject spans this much of the picture's width or height, or runs off an edge
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
@@ -372,6 +373,93 @@ def texture_of(field, pal):
     a = np.asarray(C.film(C._im(S.make(spec, 600, 600, 1.0, 7)), 1.0, 7), np.float32) / 255
     lum = a.mean(2)
     return float((lum - S._blur(lum, 3)).std())
+
+
+def _unused(text):
+    return str(text or "").strip().lower().startswith(("不用", "not used", "unused"))
+
+
+def _where(d, proto, letters):
+    """(the letters in use, design.where) for a prototype."""
+    return [k for k in letters_of(proto) if not _unused((letters or {}).get(k))], d.get("where")
+
+
+def check_where(d, proto, letters):
+    """design.where says, for every region letter of the prototype, which entries of the design it is: without it the
+    program cannot tell which sheet is A and which is D, and so cannot check which lies over which."""
+    did, P = d["id"], []
+    need, w = _where(d, proto, letters)
+    sizes = (("fields", len(d["fields"])), ("forms", len(d.get("forms") or [])), ("shows", len(d.get("forms") or [])), ("fx", len(d.get("fx") or [])))
+    how = ("每个字母写它是 fields 里的第几块、forms 里的第几个形（都从 0 数，同一样东西出现几次的都写），如 "
+           '{"A": {"fields": [0]}, "D": {"fields": [1, 3]}, "E": {"forms": [0]}}；它是 cut 的口里露出来的东西，写 {"shows": [那几个形的序号]}；'
+           '它是 fx 里的一道光，写 {"fx": [序号]}。letters 里写了「不用」的字母不用写')
+    if not isinstance(w, dict) or any(k not in w for k in need):
+        return [f"{did}：写 where：{proto['id']} 的 {'、'.join(need)} 各是设计里的哪几项。{how}"]
+    for k in need:
+        e = w[k]
+        if not (isinstance(e, dict) and any(e.get(x) for x, _ in sizes) and all(
+                isinstance(e.get(x) or [], list) and all(isinstance(i, int) and not isinstance(i, bool) and 0 <= i < n for i in e.get(x) or [])
+                for x, n in sizes)):
+            P.append(f"{did}：where 里 {k} 写得不对（现在有 {sizes[0][1]} 块、{sizes[1][1]} 个形、{sizes[3][1]} 个 fx）。{how}")
+    if P:
+        return P
+    for kind in ("fields", "forms"):
+        seen = {}
+        for k in need:
+            for i in w[k].get(kind) or []:
+                if i in seen:
+                    P.append(f"{did}：where 里 {seen[i]} 和 {k} 都写了 {kind} 的第 {i} 项。不同的字母是不同的东西，一项只属于一个字母")
+                seen[i] = k
+    for k in need:
+        for i in w[k].get("shows") or []:
+            fm = d["forms"][i]
+            sts = fm.get("states")
+            sts = (list(sts.values()) if isinstance(sts, dict) else list(sts or [])) + [fm.get("state")]
+            if not any(isinstance(st, dict) and st.get("style") == "cut" and st.get("shows") for st in sts):
+                P.append(f"{did}：where 里 {k} 写的是第 {i} 个形的口里露出来的东西，但这个形没有 cut 状态和 shows")
+    return P
+
+
+def check_order(d, info, proto, letters):
+    """which lies over which, against the prototype's written order: a thing the order says is covered by a later layer
+    must not lie on top of that layer. Measured on the rendered picture, so sheets that only sit side by side pass."""
+    did, P = d["id"], []
+    need, w = _where(d, proto, letters)
+    if not isinstance(w, dict):
+        return P
+    lies, forms, share = info.get("lies_on") or [], info.get("forms") or [], info.get("field_share") or []
+    box = lambda k: (forms[k].get("box") if k < len(forms) else None)
+    def overlap(a, b):                                   # how much of box a lies inside box b
+        if not a or not b:
+            return 0.0
+        ix, iy = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+        return max(ix, 0) * max(iy, 0) / max((a[2] - a[0]) * (a[3] - a[1]), 1e-6)
+    for o in proto.get("order") or []:
+        for c in o.get("covers") or []:
+            for u in (x for x in o["names"] if x in need):
+                for n in (x for x in c["of"] if x in need):
+                    U, N = w[u], w[n]
+                    if c.get("how") == "openings":       # the lower layer is seen through openings in the upper one
+                        seen = N.get("shows") or N.get("forms") or N.get("fx") or any(i < len(share) and share[i] > 0.005 for i in N.get("fields") or [])
+                        if not seen:
+                            P.append(f"{did}：{n} 在画面里看不见：它被 {u} 整个盖住了，{u} 上的口没有开出来。{proto.get('write', '')}")
+                        continue
+                    for j in N.get("fields") or []:
+                        for i in U.get("fields") or []:
+                            if j > i and j < len(lies) and float(lies[j].get(i, 0)) > ORDER_MIN:
+                                P.append(f"{did}：{n}（fields 第 {j} 块）压在 {u}（fields 第 {i} 块）上面，可 {proto['id']} 的层序是 {u} 盖住 {n}。"
+                                         f"fields 里后写的盖住先写的：把 {n} 写到 {u} 前面，where、subject、states 里的序号跟着改")
+                    for k in N.get("forms") or []:
+                        on = (forms[k].get("on") or {}) if k < len(forms) else {}
+                        hit = [i for i in U.get("fields") or [] if float(on.get(i, 0)) > ORDER_MIN]
+                        if hit:
+                            P.append(f"{did}：{n} 写成了 forms 里的形（第 {k} 个），forms 盖在所有块上面，所以它浮在 {u}（fields 第 {hit[0]} 块）上面；"
+                                     f"可 {proto['id']} 的层序是 {u} 盖住 {n}。把 {n} 写成 fields 里的一块（圆的用 \"shape\": \"circle\"，里面是一个颜色就用 card），排在 {u} 之前")
+                        for m in U.get("forms") or []:
+                            if k > m and overlap(box(k), box(m)) > ORDER_MIN:
+                                P.append(f"{did}：{n}（forms 第 {k} 个）压在 {u}（forms 第 {m} 个）上面，可 {proto['id']} 的层序是 {u} 盖住 {n}。"
+                                         f"forms 里也是后写的在上：把 {n} 写到 {u} 前面，where、subject 里的序号跟着改")
+    return list(dict.fromkeys(P))
 
 
 def check_rendered(d, info, img):
@@ -843,7 +931,7 @@ def step_read(run):
     return 0
 
 
-def _render_look(run, d):
+def _render_look(run, d, proto=None, letters=None):
     """draw the preview and the look sheet; returns (problems, reminders)."""
     try:
         info = {}
@@ -851,6 +939,8 @@ def _render_look(run, d):
     except Exception as ex:
         return [f"画不出来：{ex}"], []
     P, R = check_rendered(d, info, im)
+    if proto:
+        P += check_order(d, info, proto, letters)
     if not P:
         im.save(run.dir / "preview.jpg", quality=90)
         look_sheet(run, d, im)
@@ -911,9 +1001,11 @@ def step_compose(run):
     have = searched(run)
     P, R = check_design(d, card, have, lib[sk["id"]].get("fields_max", FIELDS_MAX))
     if not P:
+        P += check_where(d, lib[sk["id"]], sk.get("letters"))
+    if not P:
         P += fetch_picks(run, [d])
     if not P:
-        p, r = _render_look(run, d)
+        p, r = _render_look(run, d, lib[sk["id"]], sk.get("letters"))
         P += p; R += r
     f.write_text(json.dumps(data, ensure_ascii=False, indent=1))
     if P:
@@ -960,11 +1052,14 @@ def step_look(run):
         new = new.get("design") if isinstance(new.get("design"), dict) and "fields" not in new else new
         new["id"] = d["id"]
         new.setdefault("idea", d.get("idea", ""))
-        p, r = check_design(new, card, have, (skeletons().get((data.get("skeleton") or {}).get("id")) or {}).get("fields_max", FIELDS_MAX))
+        proto, lt = skeletons().get((data.get("skeleton") or {}).get("id")), (data.get("skeleton") or {}).get("letters")
+        p, r = check_design(new, card, have, (proto or {}).get("fields_max", FIELDS_MAX))
+        if not p and proto:
+            p += check_where(new, proto, lt)
         if not p:
             p += fetch_picks(run, [new])
         if not p:
-            p2, r2 = _render_look(run, new)
+            p2, r2 = _render_look(run, new, proto, lt)
             p += p2; r += r2
         if p:
             return fail(run, "退后看", p, r)
@@ -1176,7 +1271,8 @@ def cmd_skeletons(argv):
          "层只是谁盖住谁，没有高度：上面一层不在下面一层上投影子。同一层的几样东西互不遮挡，除非那一层另外写了。",
          "- **层怎么写进设计。** 从第 1 层写起，照层号的次序写。`fields` 里后写的盖住先写的；`forms` 里的形盖在所有 `fields` 上面，也是后写的在上；"
          "网格线写成 `forms` 里的 `grid`，排在盖住它的形之前。所以一样东西要被后面某一层盖住一部分，它就得写成 `fields` 里的一块（圆的用 `\"shape\": \"circle\"`），"
-         "排在盖住它的那一块之前；写成 `forms`，或者排到那一块之后，它就整个浮在上面，层就丢了。个别原型另有写法，写在它那一节的「写进设计」里，照那一句。",
+         "排在盖住它的那一块之前；写成 `forms`，或者排到那一块之后，它就整个浮在上面，层就丢了。个别原型另有写法，写在它那一节的「写进设计」里，照那一句。"
+         "程序会查：设计的 `where` 里写每个字母是第几块、第几个形，层序里写了被谁盖住的东西，画出来却压在那一层上面，不放行。",
          "- **布局图只画位置和大小。** 每个原型有一张 `compositions/<编号>.jpg`（和这份文档同一个文件夹）：左边是各层叠在一起的样子，右边是每一层单独的样子，"
          "编号和文字里的层号相同。全部原型的总览在 `compositions.jpg`。",
          "- **字母只是区域的名字。** A、B、C 是不同的东西；C1、C2、C3 是同一样东西出现几次（或同一样东西的几种样子）。"
