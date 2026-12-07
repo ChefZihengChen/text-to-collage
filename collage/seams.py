@@ -1,7 +1,7 @@
 """Seam materials (how two pieces meet) and layout structures (how the canvas is divided).
 
 Seams take two same-size RGB images a and b and a mask (L, 255 = b shows) and return the joined RGB image.
-Pick the seam by meaning (see docs/GRAMMARS.md): clean cut, reeded glass, halftone, warp, light flare.
+Pick the seam by meaning: clean cut, reeded glass, halftone, warp, light flare.
 """
 import math
 import numpy as np

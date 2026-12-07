@@ -1,4 +1,4 @@
-"""The fast flow: one abstract collage from a text, in three tickets (docs/ABSTRACT.md).
+"""One abstract collage from a text, in three tickets (docs/ABSTRACT.md).
 
   python3 -m collage.make start <text file> [--id name]      (or: start --text "..." --id name)
   python3 -m collage.make next <name>                         check what the Agent wrote, do the next step
@@ -1044,7 +1044,7 @@ def cmd_weights(argv):
 
 
 def cmd_gate(argv):
-    """the "done" hook: do not let the turn end while the active fast run is neither done nor stopped.
+    """the "done" hook: do not let the turn end while the active run is neither done nor stopped.
     After 3 blocks with nothing new in the run, let it end (a stuck Agent must not loop forever)."""
     try:
         sys.stdin.read()
@@ -1064,9 +1064,6 @@ def cmd_gate(argv):
                 print(f"还没做完，不能结束：{run.name} " + {"read": "在工单 1：写好 brief.json", "compose": "在工单 2：写好 design.json", "look": "在工单 3：写好 look.json"}[st["step"]]
                       + f"，然后运行 python3 -m collage.make next {run.name}", file=sys.stderr)
                 code = 2
-    if code == 0 and (WORK / ".active").exists():
-        from . import run as slow
-        return slow.cmd_gate()
     return code
 
 

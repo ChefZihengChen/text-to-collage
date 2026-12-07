@@ -11,12 +11,10 @@ the model, the claude version, the Agent's last message, and the user-level sett
 import datetime as dt, json, pathlib, shutil, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-COPY = ["collage", "docs", "spec", "examples", "prompts", "styles", ".claude/settings.json", ".claude/skills",
-        "AGENTS.md", "CLAUDE.md", "README.md", "requirements.txt",
-        "eval/teach/index.json", "eval/teach/img", "eval/teach/annotations.md"]
+COPY = ["collage", "docs", "spec", "examples", "prompts", ".claude/settings.json", ".claude/skills",
+        "AGENTS.md", "CLAUDE.md", "README.md", "requirements.txt"]
 TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Agent", "Task",
-         "Bash(python3 -m collage.make:*)", "Bash(python3 -m collage.make *)",
-         "Bash(python3 -m collage.run:*)", "Bash(python3 -m collage.run *)"]
+         "Bash(python3 -m collage.make:*)", "Bash(python3 -m collage.make *)"]
 
 
 def user_settings():
