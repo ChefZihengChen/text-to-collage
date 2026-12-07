@@ -724,6 +724,7 @@ def step_look(run):
     except Exception as ex:
         return fail(run, "出成品", [f"画不出来：{ex}"])
     if problems:
+        shutil.rmtree(out, ignore_errors=True)           # a picture that did not pass is not left where the finished one goes
         run.state["must_fix"] = True
         return fail(run, "出成品", problems + ["在 look.json 里写 revise（改过的整份设计，把没过的那一块换掉或改小）再运行 next；这次不算在两次修改里"])
     run.state.setdefault("looks", []).append({"seen": look["seen"], "why": look["why"], "revised": False})
