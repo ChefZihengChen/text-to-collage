@@ -8,13 +8,14 @@
   python3 -m collage.make skeletons                           rebuild docs/COMPOSITIONS.md and docs/compositions.jpg
   python3 -m collage.make gate                                the "done" hook
 
-Three tickets, in the order someone making a collage works: read the text, choose a rough composition from the
-library (collage/skeletons/, chosen by the relation the text is about) and say what to look for; look at what
+Three tickets, in the order someone making a collage works: read the text, list the compositions in the library
+(collage/skeletons/) that can carry the relation the text is about (the program draws one of them, equal chances)
+and say what to look for; look at what
 the open collections gave and make ONE picture on that composition; step back, look at it, revise at most twice.
 The Agent decides everything about the picture; the program searches, draws, checks what can be measured
 (sizes, sharpness, licences, the countable rules) and writes the report.
 """
-import base64, datetime as dt, html, io, json, pathlib, re, shutil, sys, time
+import base64, datetime as dt, html, io, json, pathlib, random, re, secrets, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -31,6 +32,7 @@ SKETCHES = WORK / "sketches"  # the drawn examples themselves: kept out of the r
 ACTIVE = WORK / ".active_make"
 LIMIT_MIN = 8                 # one picture should take no longer than this
 PREVIEW = 1000
+CAND_MIN, CAND_MAX = 2, 4     # candidate compositions the Agent lists; the program draws one, equal chances
 MAX_FIX = 3                   # tries at one step before the run stops and says why
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
@@ -118,6 +120,16 @@ def check_card(card):
     return P
 
 
+def draw_skeleton(run, brief):
+    """one of the candidates, each with the same chance. The seed is made when the run starts and kept in make.json,
+    so the same run always draws the same one. The result is written into brief.json as `skeleton`."""
+    cs, seed = brief["candidates"], run.state.setdefault("seed", secrets.randbelow(2 ** 32))
+    c = random.Random(f"{seed}:{len(cs)}").choice(cs)
+    brief["skeleton"] = {"id": c["id"], "why": c["how"], "drawn_from": [x["id"] for x in cs], "seed": seed}
+    (run.dir / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=1))
+    return brief["skeleton"]
+
+
 def real_count(d):
     return sum(1 for f in d.get("fields") or [] if f.get("surface") == "photo")
 
@@ -130,11 +142,18 @@ def mix_of(d):
 
 def check_brief(brief):
     P = check_card(brief.get("card"))
-    lib, sk = skeletons(), brief.get("skeleton")
-    if not isinstance(sk, dict) or sk.get("id") not in lib:
-        P.append("skeleton.id 写构图库里的一个编号（" + " ".join(lib) + "，见 docs/COMPOSITIONS.md）")
-    elif not str(sk.get("why", "")).strip():
-        P.append("skeleton.why 没写：这个原型说的关系，和 card.relation 那句怎么对上；哪里不贴切也照实写")
+    lib, cs = skeletons(), brief.get("candidates")
+    if not isinstance(cs, list) or not all(isinstance(c, dict) for c in cs) or not CAND_MIN <= len(cs) <= CAND_MAX:
+        P.append(f"candidates 写 {CAND_MIN}–{CAND_MAX} 个候选构图：每个 {{\"id\": \"k02\", \"how\": \"原文那一点放进这个布局怎么摆\"}}；"
+                 "摆得出原文那一点的都算，程序在里面等概率抽一个")
+    else:
+        ids = [c.get("id") for c in cs]
+        if any(i not in lib for i in ids):
+            P.append("candidates 里的 id 写构图库里的编号（" + " ".join(lib) + "，见 docs/COMPOSITIONS.md）")
+        elif len(set(ids)) != len(ids):
+            P.append("candidates 里有重复的编号：每个候选是一个不同的构图")
+        elif not all(str(c.get("how", "")).strip() for c in cs):
+            P.append("每个候选都写 how：原文那一点放进这个布局怎么摆（哪个区域大概是什么），哪里摆不出来也照实写")
     S_ = brief.get("searches")
     if not isinstance(S_, list) or not 4 <= len(S_) <= 12:
         return P + ["searches 写 4–12 条：你想摊开来看的素材，每条 {\"id\": \"s1\", \"query\": \"英文检索词\", \"why\": \"为什么想看它\"}"]
@@ -507,8 +526,10 @@ def report_html(run, d, card, rep, cr, text):
     mixline = (f"{MIX_ZH[mix_of(d)]}：真实素材 {nreal} 块，占画面约 {round(share * 100)}%，其余由程序画出"
                if nreal else "全部程序画：没有用真实素材")
     skline = f"{sk.get('id', '')} {sk.get('name', '')}：{sk.get('why', '')}"
+    if len(sk.get("drawn_from") or []) > 1:
+        skline += f"（候选是 {'、'.join(sk['drawn_from'])}，程序等概率抽中 {sk.get('first', '')}）"
     if sk.get("changed"):
-        skline += f"（原先选的是 {sk.get('first', '')}，看完素材换的：{sk['changed']}）"
+        skline += f"（抽中的是 {sk.get('first', '')}，看完素材换的：{sk['changed']}）"
     nrev = run.state.get("revised", 0)
     lookline = "；".join(f"第 {k + 1} 次看：{x.get('seen', '')}（{x.get('why', '')}）" for k, x in enumerate(looks))
     first = f'<figure><img src="first.jpg"><figcaption>改之前的第一版</figcaption></figure>' if nrev and (run.dir / "out" / "first.jpg").exists() else ""
@@ -583,13 +604,14 @@ def step_read(run):
     P = check_brief(brief)
     if P:
         return fail(run, "读文字选构图", P)
+    drawn = draw_skeleton(run, brief)
     gather(run, brief["searches"])
-    sk = skeletons()[brief["skeleton"]["id"]]
+    sk = skeletons()[drawn["id"]]
     run.state["step"] = "compose"
-    run.log("gathered", searches=len(brief["searches"]))
+    run.log("gathered", searches=len(brief["searches"]), drawn=drawn["id"], drawn_from=drawn["drawn_from"])
     run.save()
     print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
-                 letters="、".join(letters_of(skeletons()[brief["skeleton"]["id"]])),
+                 letters="、".join(letters_of(sk)), cands="、".join(drawn["drawn_from"]), how=drawn["why"],
                  limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"]))
     return 0
 
@@ -653,7 +675,7 @@ def step_compose(run):
         if not str(sk.get("fit", "")).strip():
             P.append("skeleton.fit 没写：布局图上的位置和大小，哪里跟着素材挪了（素材里的哪条线、哪处明暗定了哪条分界、哪个形的位置）；没挪也写明")
         if sk["id"] != first and not str(sk.get("changed") or "").strip():
-            P.append(f"工单 1 选的原型是 {first}，这里写的是 {sk['id']}。换原型可以，在 skeleton.changed 里写看到了什么让你换")
+            P.append(f"程序抽中的原型是 {first}，这里写的是 {sk['id']}。换原型可以，在 skeleton.changed 里写素材里看到了什么让你换")
     if not isinstance(d, dict):
         P.append("design 没写：这张图的设计（一个对象，写法见 docs/ABSTRACT.md 第二部分）")
     if P:
@@ -674,7 +696,8 @@ def step_compose(run):
     run.state["material"] = mat
     run.state["skeleton"] = {"id": sk["id"], "name": lib[sk["id"]]["name"], "why": brief["skeleton"].get("why", ""), "fit": sk.get("fit", ""),
                              "letters": sk.get("letters") or {},
-                             "first": first, "changed": sk.get("changed") if sk["id"] != first else None}
+                             "first": first, "changed": sk.get("changed") if sk["id"] != first else None,
+                             "drawn_from": brief["skeleton"].get("drawn_from") or [first], "seed": brief["skeleton"].get("seed")}
     run.log("preview")
     run.save()
     print(ticket("m3_look.md", run=run.name, dir=run.rel(run.dir), reminders="".join(f"- {r}\n" for r in R) or "- 没有\n", revise=MAX_REVISE,
@@ -809,7 +832,7 @@ def cmd_start(argv):
         raise SystemExit(f"{run.rel(run.dir)} 已经存在，换一个 --id")
     run.dir.mkdir(parents=True)
     (run.dir / "text.md").write_text(text)
-    run.state = {"step": "read", "done": False, "tries": {}, "log": []}
+    run.state = {"step": "read", "done": False, "tries": {}, "log": [], "seed": secrets.randbelow(2 ** 32)}
     run.log("start")
     run.save()
     _activate(run)
@@ -896,9 +919,13 @@ def cmd_skeletons(argv):
         np.savez_compressed(LINES, **{sid: _edges(DG.diagram(spec, (240, 240), labels=False, shadows=False, frame=False), 240).astype(np.uint8)
                                       for sid, spec in drawn.items()})
     L = ["# 构图库", "",
-         "一张图先从这里选一个构图原型，再去找素材。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/` 生成，不要手改。", "",
+         "一张图先从这里列出几个摆得出原文那一点的构图原型，程序在里面抽一个，再去找素材。这份文档由 `python3 -m collage.make skeletons` 从 `collage/skeletons/` 生成，不要手改。", "",
          "## 怎么用", "",
-         "- **按关系选，不按样子选。** 先问：这段文字最要紧的那一点，是什么和什么的关系？一件事在变、从很多里出一个、指出一点、一股力、表面下面还有一层、几样东西并列……然后找说这种关系的那一个。",
+         "- **一个布局摆得出好几种关系，一种关系也有好几个布局可去。** 先问：这段文字最要紧的那一点，是什么和什么的关系？"
+         "一件事在变、两边对照、从很多里出一个、指出一点、一股力、盖着和露出来、几样东西并列……然后把摆得出这种关系的布局都找出来。"
+         "每个原型下面列着它摆得出的几种关系：是见过的例子，不是全部。看着布局图，你想得出原文那一点怎么放进去，这个布局就算一个。",
+         "- **列 2–4 个候选，用哪一个由程序掷骰子，机会均等。** 所以每一个候选都得是你愿意做的：不要列一个真想用的，再配几个凑数。"
+         "候选之间不排名次。同一段文字做两次，可以是两个不同的构图，这是有意的。",
          "- **原型只定布局，布局是分层的。** 拼贴是一层压一层做出来的：每个原型写的是有几层、每层上有哪几个区域、谁压着谁。"
          "每个原型有一张布局图 `docs/compositions/<编号>.jpg`：左边是各层叠在一起的样子，右边是每一层单独的样子，从最底下往上编号。全部原型的总览在 `docs/compositions.jpg`。",
          "- **字母只是区域的名字。** A、B、C 是不同的东西；C1、C2、C3 是同一样东西出现几次（或同一样东西的几种样子）。"
@@ -909,11 +936,12 @@ def cmd_skeletons(argv):
          "洒上去的形在它上面。有的原型里写了这一层（标着「可有可无」），是因为在现成的图上见过；不是每张图都要它。",
          "- **位置和大小是出发点。** 分界可以挪到素材里已有的一条线上，区域的大小可以跟着素材里的东西调，数量写了「几个」的由你定。层次不要丢：谁在底下、谁压着谁，成品里要看得出来。",
          "- **拿得松一点。** 找回来的素材明显更适合另一个原型，可以换一次，写明看到了什么。",
-         "- **都不完全贴切**，挑最近的一个，照实写哪里不贴切。", "",
-         "| 编号 | 原型 | 它说的关系 |", "|---|---|---|"]
-    L += [f"| `{sid}` | {sk['name']} | {sk['says']} |" for sid, sk in lib.items()]
+         "- **哪里不贴切，照实写。** 每个候选都写：原文那一点里，这个布局摆不出来的是什么。", "",
+         "| 编号 | 原型 | 它摆得出的关系 |", "|---|---|---|"]
+    L += [f"| `{sid}` | {sk['name']} | {'<br>'.join(sk['says'])} |" for sid, sk in lib.items()]
     for sid, sk in lib.items():
-        L += ["", f"## {sid}　{sk['name']}", "", sk["says"], "", f"布局图：`docs/compositions/{sid}.jpg`。从最底下一层往上：", ""]
+        L += ["", f"## {sid}　{sk['name']}", "", "这个布局摆得出的关系（见过的例子，不是全部）：", ""] + [f"- {x}" for x in sk["says"]]
+        L += ["", f"布局图：`docs/compositions/{sid}.jpg`。从最底下一层往上：", ""]
         L += [f"{n}. {x}" for n, x in enumerate(sk["layers"], 1)]
         if sk.get("seen"):
             L += ["", "在现成的图上见过的（只是例子，不是要照着做的）：", ""] + [f"- {x}" for x in sk["seen"]]

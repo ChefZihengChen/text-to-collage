@@ -9,7 +9,7 @@ Turn a piece of text into an abstract collage cover. (English summary below.)
 - 一页报告（文字在左、图在右，用时、清晰度检查结果）；
 - 素材出处（用了真实素材时）。
 
-Agent 像做拼贴的人那样做：先读懂文字，按文字里的关系从构图库里选一个大概的构图（14 个原型），出去翻素材（三家艺术馆藏和两个图库里的公有领域、CC0、CC BY 图片），把翻到的摊开看，再决定这张图用什么做、怎么摆；做一张，退后看，有毛病就改。手上有两类东西：开放素材库里的真实图片（油画、版画、老照片、器物、今天的照片），和程序画出来的印刷质感的表面（纸、方格纸、等高线、雾面、星空、实色卡纸……）；再加平涂的几何形、光和运动。用多少真的、多少画的，每张图看着素材定。不接任何图像生成模型，不需要 API key。
+Agent 像做拼贴的人那样做：先读懂文字，按文字里的关系从构图库（14 个原型）里列出几个摆得出它的构图，程序在里面等概率抽一个，出去翻素材（三家艺术馆藏和两个图库里的公有领域、CC0、CC BY 图片），把翻到的摊开看，再决定这张图用什么做、怎么摆；做一张，退后看，有毛病就改。手上有两类东西：开放素材库里的真实图片（油画、版画、老照片、器物、今天的照片），和程序画出来的印刷质感的表面（纸、方格纸、等高线、雾面、星空、实色卡纸……）；再加平涂的几何形、光和运动。用多少真的、多少画的，每张图看着素材定。不接任何图像生成模型，不需要 API key。
 
 ## 安装
 
@@ -72,8 +72,8 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 
 | 位置 | 是什么 |
 |---|---|
-| `collage/make.py` | 快流程：三张工单（读和选构图、看素材做一张、退后看），出一张图 |
-| `collage/skeletons/` | 构图库：每个原型一个文件，只有文字（它说的关系、一层一层的布局、要小心什么）。原型只定布局：有几层、每层上有哪几个区域（A、B、C）、谁压着谁；不定哪个区域用什么做。每个原型的布局图在 `docs/compositions/`，由 `collage/diagram.py` 画。自己加原型：在这里加一个文件，把布局图的原稿（写法见 `collage/diagram.py` 开头）放进一个文件夹，运行 `python3 -m collage.make skeletons --sketches <文件夹>`，重新生成布局图和 `docs/COMPOSITIONS.md` |
+| `collage/make.py` | 快流程：三张工单（读和列候选构图、看素材做一张、退后看），出一张图 |
+| `collage/skeletons/` | 构图库：每个原型一个文件，只有文字（它摆得出的几种关系、一层一层的布局、要小心什么）。原型只定布局：有几层、每层上有哪几个区域（A、B、C）、谁压着谁；不定哪个区域用什么做。每个原型的布局图在 `docs/compositions/`，由 `collage/diagram.py` 画。自己加原型：在这里加一个文件，把布局图的原稿（写法见 `collage/diagram.py` 开头）放进一个文件夹，运行 `python3 -m collage.make skeletons --sketches <文件夹>`，重新生成布局图和 `docs/COMPOSITIONS.md` |
 | `collage/diagram.py` | 画原型的布局图：各层叠在一起的样子，加每一层单独的样子 |
 | `collage/abstract/` | 画图：表面（`surfaces.py`）、合成（`compose.py`）、清晰度检查（`quality.py`） |
 | `collage/tickets/` | 程序交给 Agent 的工单 |
@@ -89,7 +89,7 @@ python3 -m collage.make render examples/abstract/signal.json --out work/my-cover
 
 ## English
 
-**What it does.** Give it a word, a tagline, a post or a full article. A coding agent reads the text, chooses a rough composition from a library of fourteen prototypes (by the relation the text is about; a prototype fixes roles, not positions), gathers material from open collections (three art museums and two image libraries), looks at what it found, makes one picture from it together with surfaces drawn by the program, steps back and revises at most twice; the program draws a 2400×2400 master plus five platform sizes (each drawn on its own, never cropped), a report page and credits. No image-generation model, no API key.
+**What it does.** Give it a word, a tagline, a post or a full article. A coding agent reads the text, lists the compositions that can carry the relation the text is about, from a library of fourteen prototypes (a prototype fixes the layout only; the program draws one of the listed ones, equal chances, so the same text can come out differently), gathers material from open collections (three art museums and two image libraries), looks at what it found, makes one picture from it together with surfaces drawn by the program, steps back and revises at most twice; the program draws a 2400×2400 master plus five platform sizes (each drawn on its own, never cropped), a report page and credits. No image-generation model, no API key.
 
 **Install.** Python 3.10+, then `python3 -m pip install -r requirements.txt`. Run `python3 -m collage.make demo` to draw the four bundled examples and check the install.
 
