@@ -12,7 +12,7 @@ description: 根据一段文字（一个词、一句口号、一条帖子到一�
 在仓库根目录运行（Python 不要加 `-I`）：
 
 1. 开始：`python3 -m collage.make start <文字文件> --id <名字>`，或 `python3 -m collage.make start --text "原文" --id <名字>`。程序打印工单 1。
-2. 工单 1（读、列候选构图、列素材）：读 `docs/ABSTRACT.md` 和构图库 `docs/COMPOSITIONS.md`，写 `work/<名字>/brief.json`：读懂文字的卡片、摆得出文字里那种关系的 2–4 个候选原型、6–10 条围着原文那一点找素材的检索词。运行 `python3 -m collage.make next <名字>`，程序在候选里等概率抽一个，再去所有开放素材库里找，每条给一张候选表。
+2. 工单 1（读、列候选构图、列素材）：读 `docs/ABSTRACT.md` 和构图库 `docs/COMPOSITIONS.md`，写 `work/<名字>/brief.json`：读懂文字的卡片、摆得出文字里那种关系的 2–4 个候选原型（工单会点两个布局请你先试，摆不出的写进 `passed`）、6–10 条围着原文那一点找素材的检索词。运行 `python3 -m collage.make next <名字>`，程序在候选里按权重抽一个（平时少被列出的布局机会大一些），再去所有开放素材库里找，每条给一张候选表。
 3. 工单 2（看、做一张）：把候选表都打开真的看，看完再定用多少真实素材、多少画出来的表面，对着原型的布局图 `docs/compositions/<编号>.jpg` 定每个字母在这张图里是什么，位置和大小跟着素材里的线和明暗调，写 `work/<名字>/design.json`（只做一张）。运行 `next`：没通过就照列出的改；通过了程序画出预览。
 4. 工单 3（退后看）：打开 `work/<名字>/look.jpg` 真的看（主图、手机上的大小、横幅、竖图），写 `work/<名字>/look.json`。有明显的毛病就改，最多改两次。运行 `next`，程序出成品。
 5. 程序打印「做完了」。把 `work/<名字>/out/report.html` 给用户看。

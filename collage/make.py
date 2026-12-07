@@ -6,10 +6,11 @@
   python3 -m collage.make render <design.json> [--out dir]    draw a design directly, no Agent (all sizes)
   python3 -m collage.make demo                                draw the bundled examples: checks the install
   python3 -m collage.make skeletons                           rebuild docs/COMPOSITIONS.md and docs/compositions.jpg
+  python3 -m collage.make weights <run folders>               refit how much each prototype is favoured in the draw
   python3 -m collage.make gate                                the "done" hook
 
 Three tickets, in the order someone making a collage works: read the text, list the compositions in the library
-(collage/skeletons/) that can carry the relation the text is about (the program draws one of them, equal chances)
+(collage/skeletons/) that can carry the relation the text is about (the program draws one of them; layouts that are seldom listed get a larger chance)
 and say what to look for; look at what
 the open collections gave and make ONE picture on that composition; step back, look at it, revise at most twice.
 The Agent decides everything about the picture; the program searches, draws, checks what can be measured
@@ -27,12 +28,15 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"
 TICKETS = pathlib.Path(__file__).resolve().parent / "tickets"
 SKEL = pathlib.Path(__file__).resolve().parent / "skeletons"      # what the Agent reads of each prototype: words only
+WEIGHTS = SKEL / "weights.json"   # how much each prototype is favoured: {"point": {...}, "draw": {...}}; 1 where nothing is written
 LINES = SKEL / "lines.npz"    # per prototype, where the lines of its drawn example are (see structure()); no design is shipped
 SKETCHES = WORK / "sketches"  # the drawn examples themselves: kept out of the repository, so no Agent can copy one
 ACTIVE = WORK / ".active_make"
 LIMIT_MIN = 8                 # one picture should take no longer than this
 PREVIEW = 1000
-CAND_MIN, CAND_MAX = 2, 4     # candidate compositions the Agent lists; the program draws one, equal chances
+CAND_MIN, CAND_MAX = 2, 4     # candidate compositions the Agent lists; the program draws one, by weight
+POINT_N = 2                   # prototypes the program points at in ticket 1 ("can this one carry the text?")
+WEIGHT_CAP = 6                # the largest weight a prototype may get when weights are fitted (the smallest is 1)
 MAX_FIX = 3                   # tries at one step before the run stops and says why
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
@@ -120,12 +124,58 @@ def check_card(card):
     return P
 
 
+def weights(kind):
+    """{prototype id: weight}. "point": how often the program points at a prototype in ticket 1; "draw": its weight
+    when one of the candidates is drawn. Layouts that Agents seldom list carry more, so that over many texts every
+    prototype is used about as often. No file, or a prototype not in it: 1."""
+    w = (json.loads(WEIGHTS.read_text()).get(kind) or {}) if WEIGHTS.exists() else {}
+    return {sid: max(float(w.get(sid, 1)), 1e-6) for sid in skeletons()}
+
+
+def point_at(seed):
+    """the prototypes ticket 1 asks the Agent to try on the text before it looks for its own: POINT_N different
+    ones, drawn by weight. The Agent may turn one down (brief.json `passed`), so this widens what is considered and
+    forces nothing."""
+    w, rnd, out = weights("point"), random.Random(f"{seed}:point"), []
+    while len(out) < min(POINT_N, len(w)):
+        ids = [k for k in w if k not in out]
+        out.append(rnd.choices(ids, weights=[w[k] for k in ids])[0])
+    return out
+
+
+def chances(ids, w):
+    t = sum(w.get(i, 1) for i in ids)
+    return {i: w.get(i, 1) / t for i in ids}
+
+
+def fit_weights(lists, ids, cap=WEIGHT_CAP):
+    """draw weights under which, over these candidate lists, every prototype is expected to be drawn about equally
+    often. The smallest weight is 1 and none is above `cap`: a prototype that is almost never listed cannot be
+    evened out by weight alone. Returns (weights, expected draws per prototype)."""
+    def expected(w):
+        e = dict.fromkeys(ids, 0.0)
+        for l in lists:
+            for i, p in chances(l, w).items():
+                e[i] += p
+        return e
+    w, target = dict.fromkeys(ids, 1.0), len(lists) / len(ids)
+    for _ in range(600):
+        e = expected(w)
+        w = {i: w[i] * (target / e[i]) ** 0.5 if e[i] else float(cap) for i in ids}
+        low = min(w.values())
+        w = {i: min(v / low, cap) for i, v in w.items()}
+    w = {i: round(v, 2) for i, v in w.items()}
+    return w, expected(w)
+
+
 def draw_skeleton(run, brief):
-    """one of the candidates, each with the same chance. The seed is made when the run starts and kept in make.json,
-    so the same run always draws the same one. The result is written into brief.json as `skeleton`."""
+    """one of the candidates, drawn by weight (see weights()). The seed is made when the run starts and kept in
+    make.json, so the same run always draws the same one. The result is written into brief.json as `skeleton`."""
     cs, seed = brief["candidates"], run.state.setdefault("seed", secrets.randbelow(2 ** 32))
-    c = random.Random(f"{seed}:{len(cs)}").choice(cs)
-    brief["skeleton"] = {"id": c["id"], "why": c["how"], "drawn_from": [x["id"] for x in cs], "seed": seed}
+    ch = chances([c["id"] for c in cs], weights("draw"))
+    c = random.Random(f"{seed}:{len(cs)}").choices(cs, weights=[ch[x["id"]] for x in cs])[0]
+    brief["skeleton"] = {"id": c["id"], "why": c["how"], "drawn_from": [x["id"] for x in cs],
+                         "chances": {i: round(p, 2) for i, p in ch.items()}, "seed": seed}
     (run.dir / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=1))
     return brief["skeleton"]
 
@@ -140,12 +190,12 @@ def mix_of(d):
     return "drawn" if n == 0 else "found" if n >= 2 and total - n <= 1 else "mixed"
 
 
-def check_brief(brief):
+def check_brief(brief, pointed=()):
     P = check_card(brief.get("card"))
     lib, cs = skeletons(), brief.get("candidates")
     if not isinstance(cs, list) or not all(isinstance(c, dict) for c in cs) or not CAND_MIN <= len(cs) <= CAND_MAX:
         P.append(f"candidates 写 {CAND_MIN}–{CAND_MAX} 个候选构图：每个 {{\"id\": \"k02\", \"how\": \"原文那一点放进这个布局怎么摆\"}}；"
-                 "摆得出原文那一点的都算，程序在里面等概率抽一个")
+                 "摆得出原文那一点的都算，程序在里面抽一个")
     else:
         ids = [c.get("id") for c in cs]
         if any(i not in lib for i in ids):
@@ -154,6 +204,11 @@ def check_brief(brief):
             P.append("candidates 里有重复的编号：每个候选是一个不同的构图")
         elif not all(str(c.get("how", "")).strip() for c in cs):
             P.append("每个候选都写 how：原文那一点放进这个布局怎么摆（哪个区域大概是什么），哪里摆不出来也照实写")
+        ps = {x.get("id"): str(x.get("why", "")).strip() for x in brief.get("passed") or [] if isinstance(x, dict)}
+        for sid in pointed:
+            if sid not in ids and not ps.get(sid):
+                P.append(f"程序点的 {sid} 还没有交代：摆得出原文那一点就列进 candidates；摆不出就在 passed 里写 "
+                         f"{{\"id\": \"{sid}\", \"why\": \"为什么摆不出\"}}")
     S_ = brief.get("searches")
     if not isinstance(S_, list) or not 4 <= len(S_) <= 12:
         return P + ["searches 写 4–12 条：你想摊开来看的素材，每条 {\"id\": \"s1\", \"query\": \"英文检索词\", \"why\": \"为什么想看它\"}"]
@@ -527,7 +582,7 @@ def report_html(run, d, card, rep, cr, text):
                if nreal else "全部程序画：没有用真实素材")
     skline = f"{sk.get('id', '')} {sk.get('name', '')}：{sk.get('why', '')}"
     if len(sk.get("drawn_from") or []) > 1:
-        skline += f"（候选是 {'、'.join(sk['drawn_from'])}，程序等概率抽中 {sk.get('first', '')}）"
+        skline += f"（候选是 {'、'.join(sk['drawn_from'])}，程序按权重抽中 {sk.get('first', '')}）"
     if sk.get("changed"):
         skline += f"（抽中的是 {sk.get('first', '')}，看完素材换的：{sk['changed']}）"
     nrev = run.state.get("revised", 0)
@@ -601,14 +656,14 @@ def step_read(run):
         brief = json.loads(f.read_text())
     except Exception as ex:
         return fail(run, "读文字选构图", [f"brief.json 不是合法的 JSON：{ex}"])
-    P = check_brief(brief)
+    P = check_brief(brief, run.state.get("pointed") or [])
     if P:
         return fail(run, "读文字选构图", P)
     drawn = draw_skeleton(run, brief)
     gather(run, brief["searches"])
     sk = skeletons()[drawn["id"]]
     run.state["step"] = "compose"
-    run.log("gathered", searches=len(brief["searches"]), drawn=drawn["id"], drawn_from=drawn["drawn_from"])
+    run.log("gathered", searches=len(brief["searches"]), drawn=drawn["id"], drawn_from=drawn["drawn_from"], chances=drawn["chances"])
     run.save()
     print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
                  letters="、".join(letters_of(sk)), cands="、".join(drawn["drawn_from"]), how=drawn["why"],
@@ -833,11 +888,14 @@ def cmd_start(argv):
     run.dir.mkdir(parents=True)
     (run.dir / "text.md").write_text(text)
     run.state = {"step": "read", "done": False, "tries": {}, "log": [], "seed": secrets.randbelow(2 ** 32)}
-    run.log("start")
+    run.state["pointed"] = point_at(run.state["seed"])
+    lib = skeletons()
+    run.log("start", pointed=run.state["pointed"])
     run.save()
     _activate(run)
     shown = text if len(text) <= 6000 else text[:6000] + f"\n\n……（全文 {len(text)} 字，在 {run.rel(run.dir / 'text.md')}，读完再做）"
-    print(ticket("m1_read.md", run=run.name, dir=run.rel(run.dir), text=shown, limit=LIMIT_MIN))
+    print(ticket("m1_read.md", run=run.name, dir=run.rel(run.dir), text=shown, limit=LIMIT_MIN,
+                 pointed=" 和 ".join(f"`{i}`（{lib[i]['name']}）" for i in run.state["pointed"])))
     return 0
 
 
@@ -924,8 +982,11 @@ def cmd_skeletons(argv):
          "- **一个布局摆得出好几种关系，一种关系也有好几个布局可去。** 先问：这段文字最要紧的那一点，是什么和什么的关系？"
          "一件事在变、两边对照、从很多里出一个、指出一点、一股力、盖着和露出来、几样东西并列……然后把摆得出这种关系的布局都找出来。"
          "每个原型下面列着它摆得出的几种关系：是见过的例子，不是全部。看着布局图，你想得出原文那一点怎么放进去，这个布局就算一个。",
-         "- **列 2–4 个候选，用哪一个由程序掷骰子，机会均等。** 所以每一个候选都得是你愿意做的：不要列一个真想用的，再配几个凑数。"
+         "- **列 2–4 个候选，用哪一个由程序抽。** 所以每一个候选都得是你愿意做的：不要列一个真想用的，再配几个凑数。"
          "候选之间不排名次。同一段文字做两次，可以是两个不同的构图，这是有意的。",
+         "- **少有人想到的布局，程序会多给一点机会。** 有几个布局谁都顺手，另几个很少被想到。所以每张图开始时程序点两个布局请你先试"
+         "（摆不出原文那一点就不列，写一句为什么）；抽的时候，平时少被列出的布局权重大一些。权重在 `collage/skeletons/weights.json`，"
+         "是拿一批文字的候选名单算出来的（`python3 -m collage.make weights`），可以用你自己的文字重算。",
          "- **原型只定布局，布局是分层的。** 拼贴是一层压一层做出来的：每个原型写的是有几层、每层上有哪几个区域、谁压着谁。"
          "每个原型有一张布局图 `docs/compositions/<编号>.jpg`：左边是各层叠在一起的样子，右边是每一层单独的样子，从最底下往上编号。全部原型的总览在 `docs/compositions.jpg`。",
          "- **字母只是区域的名字。** A、B、C 是不同的东西；C1、C2、C3 是同一样东西出现几次（或同一样东西的几种样子）。"
@@ -948,6 +1009,37 @@ def cmd_skeletons(argv):
         L += ["", f"要小心的：{sk['care']}"]
     (ROOT / "docs" / "COMPOSITIONS.md").write_text("\n".join(L) + "\n")
     print(f"{len(lib)} 个原型：docs/COMPOSITIONS.md" + (f"；{len(drawn)} 张布局图：docs/compositions.jpg、docs/compositions/、{LINES.name}" if drawn else "（没有布局图的原稿，图没有重画）"))
+    return 0
+
+
+def cmd_weights(argv):
+    """fit the draw weights from the candidate lists of earlier runs, and write collage/skeletons/weights.json.
+      python3 -m collage.make weights <run folder or brief.json> ... [--point] [--cap 6]
+    --point also uses the result for which prototypes ticket 1 points at."""
+    cap = float(argv[argv.index("--cap") + 1]) if "--cap" in argv else WEIGHT_CAP
+    paths = [pathlib.Path(a) for k, a in enumerate(argv) if not a.startswith("--") and (k == 0 or argv[k - 1] != "--cap")]
+    lib, lists = skeletons(), []
+    for p in paths:
+        f = p / "brief.json" if p.is_dir() else p
+        if f.exists():
+            l = [c.get("id") for c in json.loads(f.read_text()).get("candidates") or [] if isinstance(c, dict)]
+            if l and all(i in lib for i in l):
+                lists.append(l)
+    if len(lists) < 20:
+        raise SystemExit(f"只读到 {len(lists)} 份候选名单，太少，权重没有改（给 20 份以上：每个是一次运行的文件夹，或它的 brief.json）")
+    w, e = fit_weights(lists, list(lib), cap)
+    old = json.loads(WEIGHTS.read_text()) if WEIGHTS.exists() else {}
+    listed = {i: sum(i in l for l in lists) for i in lib}
+    data = {"about": "How much each prototype is favoured. draw: its weight when one of an Agent's candidates is drawn. "
+                     "point: how often ticket 1 asks the Agent to try it on the text. Fitted with "
+                     "`python3 -m collage.make weights <runs>` so that, over those texts, every prototype is expected about "
+                     "equally often; 1 where nothing is written. Delete this file for equal chances.",
+            "fitted_on": len(lists), "cap": cap, "point": w if "--point" in argv else old.get("point") or {}, "draw": w}
+    WEIGHTS.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    print(f"{len(lists)} 份候选名单，平均每个原型该被用到 {len(lists) / len(lib):.1f} 次。")
+    for i in lib:
+        print(f"  {i}  被列出 {listed[i]:>3} 次  权重 {w[i]:>5}  期望被用到 {e[i]:.1f} 次")
+    print(f"写进了 {WEIGHTS.relative_to(ROOT)}" + ("（点名也用这组权重）" if "--point" in argv else ""))
     return 0
 
 
@@ -979,7 +1071,7 @@ def cmd_gate(argv):
 
 
 def main(argv):
-    cmds = {"start": cmd_start, "next": cmd_next, "status": cmd_status, "render": cmd_render, "demo": cmd_demo, "skeletons": cmd_skeletons, "gate": cmd_gate}
+    cmds = {"start": cmd_start, "next": cmd_next, "status": cmd_status, "render": cmd_render, "demo": cmd_demo, "skeletons": cmd_skeletons, "weights": cmd_weights, "gate": cmd_gate}
     if not argv or argv[0] not in cmds:
         print(__doc__)
         return 1

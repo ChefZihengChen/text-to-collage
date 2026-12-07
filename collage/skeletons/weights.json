@@ -1,0 +1,37 @@
+{
+ "about": "How much each prototype is favoured. draw: its weight when one of an Agent's candidates is drawn. point: how often ticket 1 asks the Agent to try it on the text. Fitted with `python3 -m collage.make weights <runs>` so that, over those texts, every prototype is expected about equally often; 1 where nothing is written. Delete this file for equal chances.",
+ "fitted_on": 100,
+ "cap": 6,
+ "point": {
+  "k01a": 5.01,
+  "k01b": 6,
+  "k01c": 1.0,
+  "k01d": 6,
+  "k02": 4.12,
+  "k03": 6,
+  "k04a": 1.1,
+  "k04b": 2.15,
+  "k05": 6,
+  "k06": 1.57,
+  "k08": 2.92,
+  "k09": 3.72,
+  "k10": 3.65,
+  "k12": 2.21
+ },
+ "draw": {
+  "k01a": 1.92,
+  "k01b": 3.12,
+  "k01c": 1.0,
+  "k01d": 3.75,
+  "k02": 1.99,
+  "k03": 6,
+  "k04a": 1.21,
+  "k04b": 2.07,
+  "k05": 6,
+  "k06": 1.75,
+  "k08": 1.92,
+  "k09": 1.97,
+  "k10": 2.38,
+  "k12": 1.47
+ }
+}
