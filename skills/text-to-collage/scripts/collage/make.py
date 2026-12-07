@@ -913,12 +913,14 @@ def step_read(run):
         if run.state.get("lang") == "en":
             print(f"[Cannot reach the open collections] All {len(got)} searches failed in every collection ({err[0]}: {str(err[1])[:90]}). "
                   "This is not an empty result: this machine cannot get online right now. The environment the agent runs in most likely has network access turned off.\n\n"
-                  f"Tell the user this in English and ask them to allow network access. When they have, run {cmd_line()} next {run.name} again. "
+                  f"If your environment lets you ask for network access for a command (a sandbox that needs approval to go online), ask for it now and run {cmd_line()} next {run.name} again. "
+                  "If you cannot ask, or it is refused, tell the user this in English and ask them to allow network access, then run the same command again. "
                   "Do not go on and make a picture without materials.")
         else:
             print(f"【连不上素材库】{len(got)} 条检索在每个素材库都没连上（{err[0]}：{str(err[1])[:90]}）。这不是没搜到，是这台机器现在上不了网："
                   "很可能是运行 Agent 的环境没有开联网权限。\n\n"
-                  f"把上面这段原样告诉用户，请他们允许联网。允许以后再运行 {cmd_line()} next {run.name}。不要在没有素材的情况下接着做图。")
+                  f"如果你的运行环境可以为一条命令申请联网（沙箱里的命令要批准才能上网），现在就申请，然后再运行 {cmd_line()} next {run.name}。"
+                  "申请不了或被拒绝，把上面这段原样告诉用户，请他们允许联网，允许以后再运行同一条命令。不要在没有素材的情况下接着做图。")
         return 1
     sk = skeletons()[drawn["id"]]
     run.state["step"] = "compose"
