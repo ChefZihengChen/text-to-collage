@@ -239,6 +239,26 @@ def check_rendered(d, info, img):
         if on:
             R.append(f"{did}：网格线压在一张空着的纸上（第 {'、'.join(map(str, on))} 块），合起来就是一块方格纸。"
                      "网格线是压在别的东西上面的一层：让它下面是一样有自己内容的东西（一张真实素材、一种有质地的表面），或者这一块换掉")
+    box = lambda f: [max(0.0, f.get("box", [0, 0, 1, 1])[0]), max(0.0, f.get("box", [0, 0, 1, 1])[1]), min(1.0, f.get("box", [0, 0, 1, 1])[2]), min(1.0, f.get("box", [0, 0, 1, 1])[3])]
+    area = lambda b: max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+    on_photo = []                                                     # a real picture pasted on a real picture
+    for j, f in enumerate(d["fields"]):
+        b = box(f)
+        if f.get("surface") != "photo" or not f.get("box") or b[2] - b[0] > 0.9 or b[3] - b[1] > 0.9:
+            continue                                                  # a sheet across the whole width or height lies beside the others
+        for g in d["fields"][:j]:
+            c = box(g)
+            both = [max(b[0], c[0]), max(b[1], c[1]), min(b[2], c[2]), min(b[3], c[3])]
+            if g.get("surface") == "photo" and area(b) and area(both) / area(b) > 0.8:
+                on_photo.append(f"第 {j + 1} 块")
+                break
+    for k, (fm, cov) in enumerate(zip(d.get("forms") or [], forms)):
+        shows = ((fm.get("state") or {}).get("shows") or {}) if isinstance(fm.get("state"), dict) else {}
+        if shows.get("surface") == "photo" and any(d["fields"][i].get("surface") == "photo" for i in cov.get("fields") or []):
+            on_photo.append(f"第 {k + 1} 个形里露出来的那张")
+    if on_photo:
+        R.append(f"{did}：{'、'.join(on_photo)}是一张真实照片压在另一张真实照片上。照片上贴照片读起来像相册、像网页截图："
+                 "压在照片上面的换成平涂的形、实色卡纸或线，或者让两张并排、各占一块")
     for p in Q.check(img, info, final=False):
         P.append(f"{did}：{p}")
     return P, R
