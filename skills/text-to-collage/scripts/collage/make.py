@@ -44,6 +44,7 @@ PREVIEW = 1000
 CAND_MIN, CAND_MAX = 2, 4     # candidate compositions the Agent lists; the program draws one, by weight
 POINT_N = 2                   # prototypes the program points at in ticket 1 ("can this one carry the text?")
 WEIGHT_CAP = 6                # the largest weight a prototype may get when weights are fitted (the smallest is 1)
+FIELDS_MAX = 5                # sheets in one picture; a prototype whose layout needs more says so in its file ("fields_max")
 MAX_FIX = 3                   # tries at one step before the run stops and says why
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
@@ -248,7 +249,7 @@ def check_brief(brief, pointed=()):
     return P
 
 
-def check_design(d, card, searched=None):
+def check_design(d, card, searched=None, fmax=FIELDS_MAX):
     """what can be told from the design alone; returns (problems, reminders)."""
     P, R = [], []
     did = d.get("id", "?")
@@ -261,8 +262,8 @@ def check_design(d, card, searched=None):
         return P, R
     d["forms"] = d.get("forms") or []
     F = d["fields"]
-    if not 1 <= len(F) <= 6:
-        P.append(f"{did}：要 1–6 块（现在 {len(F)} 块）。块再多画面就碎了")
+    if not 1 <= len(F) <= fmax:
+        P.append(f"{did}：要 1–{fmax} 块（现在 {len(F)} 块）。块再多画面就碎了")
     kinds = []
     for i, f in enumerate(F):
         s = f.get("surface")
@@ -756,7 +757,7 @@ def step_read(run):
     run.save()
     print(ticket("m2_compose.md", run=run.name, dir=run.rel(run.dir), rows=sheet_rows(run, [x["id"] for x in brief["searches"]]),
                  letters="、".join(letters_of(sk)), cands="、".join(drawn["drawn_from"]), how=drawn["why"],
-                 limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"]))
+                 limit=LIMIT_MIN, skeleton=sk["id"], skeleton_name=sk["name"], fields_max=sk.get("fields_max", FIELDS_MAX)))
     return 0
 
 
@@ -826,7 +827,7 @@ def step_compose(run):
         return fail(run, "做一张图", P)
     d["id"] = "设计"
     have = searched(run)
-    P, R = check_design(d, card, have)
+    P, R = check_design(d, card, have, lib[sk["id"]].get("fields_max", FIELDS_MAX))
     if not P:
         P += fetch_picks(run, [d])
     if not P:
@@ -877,7 +878,7 @@ def step_look(run):
         new = new.get("design") if isinstance(new.get("design"), dict) and "fields" not in new else new
         new["id"] = d["id"]
         new.setdefault("idea", d.get("idea", ""))
-        p, r = check_design(new, card, have)
+        p, r = check_design(new, card, have, (skeletons().get((data.get("skeleton") or {}).get("id")) or {}).get("fields_max", FIELDS_MAX))
         if not p:
             p += fetch_picks(run, [new])
         if not p:
