@@ -2,8 +2,8 @@
 
   {source, id, title, thumb, image, licence, page, credit, author, licence_url, size}
 
-Only items the collection itself marks as public domain, CC0 or CC BY (no BY-SA, NC, ND) are returned
-(spec/SPEC.md ② H1, D-011). `size` is [width, height] of the image `image` points to, when the collection says it;
+Only items the collection itself marks as public domain, CC0 or CC BY (no BY-SA, NC, ND) are returned.
+`size` is [width, height] of the image `image` points to, when the collection says it;
 None when it does not (the program measures it after download). Collections whose terms bar AI tools from
 picking (Unsplash, Pexels, Pixabay) are not added.
 Add a collection by writing one function with the same signature and listing it in ADAPTERS.

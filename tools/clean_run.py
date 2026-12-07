@@ -1,4 +1,4 @@
-"""Run the tool once the way a real user would, in a clean place (spec ⑤, D-060).
+"""Run the tool once the way a real user would, in a clean place.
 
   python3 tools/clean_run.py <text file> --id <name> [--model claude-opus-5-5] [--effort high] [--timeout 90] [--say "one more sentence"]
 
@@ -19,7 +19,7 @@ TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Agent", "Task", "Skill",
 
 
 def user_settings():
-    """what of the user's own setup a clean run still carries (D-060): names only."""
+    """what of the user's own setup a clean run still carries: names only."""
     home = pathlib.Path.home() / ".claude"
     out = {}
     md = home / "CLAUDE.md"

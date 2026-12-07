@@ -14,4 +14,3 @@
 | `skills/text-to-collage/references/ABSTRACT.md` | 设计语言：怎么想、设计怎么写 |
 | `skills/text-to-collage/references/COMPOSITIONS.md` | 构图库的说明，给 Agent 读的：每个原型说的关系和它一层一层的布局。`references/compositions/<编号>.jpg` 是各个原型的布局图，`references/compositions.jpg` 是总览 |
 | `skills/text-to-collage/examples/abstract/` | 4 份示例设计 |
-| `spec/SPEC.md` | 规格书 |

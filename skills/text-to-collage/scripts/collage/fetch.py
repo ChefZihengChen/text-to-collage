@@ -71,7 +71,7 @@ def download(url, timeout=60, waits=(0, 4, 9)):
     raise last
 
 
-MIN_EDGE = 2000   # long edge a candidate needs to count as sharp enough (D-048)
+MIN_EDGE = 2000   # long edge a candidate needs to count as sharp enough
 
 
 def edge_label(c):
@@ -182,7 +182,7 @@ def _sheet(run, slot, cands, thumbs):
 
 
 def more(run, slot, queries, sources=None, per_source=4):
-    """one more search round for a slot (D-048): new candidates are appended, so the numbers already seen stay valid.
+    """one more search round for a slot: new candidates are appended, so the numbers already seen stay valid.
     Returns the slot's updated summary."""
     d = run / "candidates" / slot
     cands = json.loads((d / "candidates.json").read_text()) if (d / "candidates.json").exists() else []
@@ -222,7 +222,7 @@ def pick(plan_path, picks):
             c = cands[int(n)]
             name = slot if len(ns) == 1 else f"{slot}_{k}"
             im = Image.open(io.BytesIO(download(c["image"]))).convert("RGB")
-            size = list(im.size)                     # what was actually downloaded (D-048)
+            size = list(im.size)                     # what was actually downloaded
             im.thumbnail((6000, 6000))  # keep resolution for hard crops
             im.save(run / "materials" / f"{name}.jpg", quality=92)
             credits[name] = {kk: c.get(kk, "") for kk in ("source", "id", "title", "licence", "page", "credit", "query",
