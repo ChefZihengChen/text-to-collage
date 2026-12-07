@@ -78,7 +78,7 @@ cd text-to-collage
 python3 -m pip install -r requirements.txt
 ```
 
-Run the demo to confirm the setup works. It needs no agent, takes about 15 seconds, and draws 4 sample pictures.
+Run the demo to confirm the setup works. It needs no agent, takes about 20 seconds, and draws 4 sample pictures.
 
 ```bash
 python3 skills/text-to-collage/scripts/run.py demo

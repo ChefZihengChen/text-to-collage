@@ -76,7 +76,7 @@ cd text-to-collage
 python3 -m pip install -r requirements.txt
 ```
 
-可以先跑一下示例，确认环境没问题。这一步不需要 Agent，大约 15 秒，会画出 4 张示例图。
+可以先跑一下示例，确认环境没问题。这一步不需要 Agent，大约 20 秒，会画出 4 张示例图。
 
 ```bash
 python3 skills/text-to-collage/scripts/run.py demo
