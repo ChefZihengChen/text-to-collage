@@ -34,6 +34,7 @@ PREVIEW = 1000
 MAX_FIX = 3                   # tries at one step before the run stops and says why
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
+GREY_MAX = 0.75                   # above this share of black, white and grey the picture gets a reminder (not a stop)
 BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper gets a reminder (not a stop)
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
@@ -204,9 +205,19 @@ def check_design(d, card, searched=None):
     return P, R
 
 
+def grey_share(img):
+    """how much of a picture is black, white or grey: the share of pixels with next to no colour in them."""
+    a = np.asarray(img.convert("RGB").resize((300, 300)), np.float32) / 255
+    return round(float(((a.max(2) - a.min(2)) < 0.08).mean()), 3)
+
+
 def check_rendered(d, info, img):
     P, R = [], []
     did = d["id"]
+    grey = grey_share(img)
+    if grey > GREY_MAX:
+        R.append(f"{did}：画面的 {round(grey * 100)}% 是黑、白、灰，几乎没有颜色（点睛色那一点撑不起一张图）。除非原文讲的就是黑白、褪色或空，"
+                 "看看颜色从哪里来：一张本身有颜色的素材，一块用原文那个世界里的颜色做的表面或色块，或把一张黑白的照片印成一种颜色（`tint`）")
     forms = info.get("forms") or []
     if forms and not real_count(d):                                   # no real picture carries it: is anything big enough to read?
         m = forms[0]
@@ -223,6 +234,11 @@ def check_rendered(d, info, img):
                 for b in (f.get("box", [0, 0, 1, 1]) for f in d.get("forms") or [] if f.get("shape") == "grid"))
     if lines > GRID_MAX:
         R.append(f"{did}：网格线这一层盖了画面的 {round(min(lines, 1) * 100)}%。张张都铺网格，图就成了同一套；看看这张图是不是真的要它，或者只盖一块")
+    for fm, cov in zip(d.get("forms") or [], forms):                 # grid lines on an empty sheet of paper read as grid paper again
+        on = [i + 1 for i in cov.get("fields") or [] if fm.get("shape") == "grid" and d["fields"][i].get("surface") == "paper"]
+        if on:
+            R.append(f"{did}：网格线压在一张空着的纸上（第 {'、'.join(map(str, on))} 块），合起来就是一块方格纸。"
+                     "网格线是压在别的东西上面的一层：让它下面是一样有自己内容的东西（一张真实素材、一种有质地的表面），或者这一块换掉")
     for p in Q.check(img, info, final=False):
         P.append(f"{did}：{p}")
     return P, R
@@ -709,7 +725,7 @@ def step_look(run):
     run.log("done")
     run.save()
     report_html(run, d, card, rep, cr, (run.dir / "text.md").read_text())
-    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "skeleton": sk.get("id"), "skeleton_changed": bool(sk.get("changed")), "alike_sketch": like,
+    (out / "quality.json").write_text(json.dumps({"minutes": run.minutes(), "skeleton": sk.get("id"), "skeleton_changed": bool(sk.get("changed")), "alike_sketch": like, "grey_share": grey_share(Image.open(out / "master.png")),
                                                   "revised": run.state.get("revised", 0), "mix": mix_of(d), "real_pieces": real_count(d), **rep}, ensure_ascii=False, indent=1))
     _deactivate(run)
     mins = run.minutes()
