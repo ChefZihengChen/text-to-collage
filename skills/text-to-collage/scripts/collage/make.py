@@ -321,7 +321,12 @@ def check_design(d, card, searched=None, fmax=FIELDS_MAX):
     fxs = [e.get("fx") for e in d.get("fx") or []]
     if card.get("energy") == "calm" and any(x in MOTION_FX for x in fxs):
         P.append(f"{did}：card.energy 是 calm，不用 {'、'.join(x for x in fxs if x in MOTION_FX)}（这些是给 tense、wild 的）")
-    if len(F) == 1 and not any(x in RESHAPE_FX for x in fxs):
+    opens = any((st or {}).get("style") == "cut" and ((st or {}).get("shows") or {}).get("surface") == "photo"
+                for fm in d["forms"] for st in ((list(fm["states"].values()) if isinstance(fm.get("states"), dict) else (fm.get("states") or [])) + [fm.get("state")]))
+    if len(F) == 1 and F[0].get("surface") != "photo" and not opens and not any(x in RESHAPE_FX for x in fxs):
+        P.append(f"{did}：整张图只有一块画出来的底，上面只有形、线和点，没有任何真实素材。这不算拼贴：拼进一样真实素材，"
+                 "或者再拼一块不同的表面，让两块放在一起说出原文那一点")
+    elif len(F) == 1 and not any(x in RESHAPE_FX for x in fxs):
         R.append(f"{did}：整张图只有一块素材，也没有改变它形状的加工。一块素材上只加线和点不算拼贴：拼进第二块（画出来的表面也算），"
                  "或者确认这块素材自己就说完了原文那一点，并对它做改变形状的加工")
     if card.get("energy") == "wild" and not any(x in MOTION_FX or x in ("glow", "bloom") for x in fxs):
