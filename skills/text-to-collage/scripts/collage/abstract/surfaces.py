@@ -139,12 +139,14 @@ def paper(h, w, u, seed, color="#EFEBE1", tooth=1.0, **_):
     return np.clip(img - np.clip(flecks, 0, 1)[..., None] * 0.25, 0, 1)
 
 
-def card(h, w, u, seed, color="#1E2126", **_):
-    """dense coloured card: tight tooth, a few rubbed streaks; the light across it comes from make()."""
+def card(h, w, u, seed, color="#1E2126", flat=False, **_):
+    """dense coloured card: tight tooth, a few rubbed streaks; the light across it comes from make().
+    flat: a plain field of colour, with only a trace of tooth. What a real picture can lie on."""
     img = _flat(h, w, color)
+    k = 0.2 if flat else 1.0
     tooth = fbm(h, w, max(2.0, 2.6 * u), seed + 11, 2, gain=0.7)                       # pressed fibre: finer than paper
-    return _add(img, (fbm(h, w, 260 * u, seed, 2) - 0.5) * 0.035 + relief(tooth, 0.016) + worn(h, w, u, seed)
-                + grain(h, w, seed + 1, 0.02) + grain(h, w, seed + 2, 0.012, 3))
+    return _add(img, (fbm(h, w, 260 * u, seed, 2) - 0.5) * 0.035 * k + relief(tooth, 0.016 * k) + worn(h, w, u, seed, k)
+                + grain(h, w, seed + 1, 0.02 * k) + grain(h, w, seed + 2, 0.012 * k, 3))
 
 
 def stone(h, w, u, seed, color="#B9B4A8", **_):

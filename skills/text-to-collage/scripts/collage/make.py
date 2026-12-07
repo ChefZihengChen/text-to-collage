@@ -48,7 +48,11 @@ MAX_FIX = 3                   # tries at one step before the run stops and says 
 MAX_MORE = 1                  # extra rounds of searching the Agent may ask for while composing
 MAX_REVISE = 2                # times the Agent may redo the picture after stepping back
 GREY_MAX = 0.75                   # above this share of black, white and grey the picture gets a reminder (not a stop)
-BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper gets a reminder (not a stop)
+BLANK_MAX, GRID_MAX = 0.35, 0.2   # above this share of the picture, blank paper / grid paper stops the picture
+MATERIALS = ("paper", "card", "linen", "stone", "marble")   # drawn sheets that imitate a material
+SIM_MAX = 0.0395                  # a drawn sheet showing more texture than this reads as a real material (see texture_of)
+SIM_SHARE = 0.15                  # a real picture may lie on such a sheet with no more than this much of itself
+SUBJECT_MIN = 0.4                 # the subject spans this much of the picture's width or height, or runs off an edge
 ENERGY = ("calm", "tense", "wild")
 MOTION_FX = ("zoom_blur", "streak", "swirl", "chroma", "rays")
 RESHAPE_FX = ("zoom_blur", "streak", "swirl", "rays", "bloom", "glow")   # what changes the shape of a single piece of material
@@ -288,6 +292,13 @@ def check_design(d, card, searched=None):
                 P.append(f"{did} 第 {k} 个形：不认识的状态 {st.get('style')!r}，可用：{' '.join(STYLES)}")
     if len(d["forms"]) > 4:
         P.append(f"{did}：形最多 4 个（现在 {len(d['forms'])} 个）。再多就成了密密麻麻的小记号")
+    sub = d.get("subject")
+    ok = isinstance(sub, dict) and (sub.get("fields") or sub.get("forms")) and all(
+        isinstance(v, list) and all(isinstance(i, int) and 0 <= i < n for i in v)
+        for v, n in ((sub.get("fields") or [], len(F)), (sub.get("forms") or [], len(d["forms"]))))
+    if not ok:
+        P.append(f"{did}：写 subject：这张图的主体是 fields 里的第几块、forms 里的第几个形，都从 0 数，如 {{\"fields\": [1, 2]}}、"
+                 f"{{\"forms\": [0]}} 或两样都写（同一样东西出现几次的都写；现在有 {len(F)} 块、{len(d['forms'])} 个形）")
     acc = d.get("accent")
     if isinstance(acc, list):
         P.append(f"{did}：点睛色只能有一处（accent 写成一个对象，不是列表）")
@@ -311,6 +322,17 @@ def grey_share(img):
     return round(float(((a.max(2) - a.min(2)) < 0.08).mean()), 3)
 
 
+def texture_of(field, pal):
+    """how much a drawn sheet shows as a material, as the eye gets it in the finished picture: the fine light-and-dark
+    of the sheet at full size with the grain on. Measured on the picture this rule came from: a dark card 0.037 (fine
+    under a real picture), a mid-grey card 0.042 and woven cloth 0.058 (both read as real materials); a flat card
+    0.021-0.032 at any tone."""
+    spec = C._resolve({k: v for k, v in field.items() if k not in C.FIELD_KEYS}, pal)
+    a = np.asarray(C.film(C._im(S.make(spec, 600, 600, 1.0, 7)), 1.0, 7), np.float32) / 255
+    lum = a.mean(2)
+    return float((lum - S._blur(lum, 3)).std())
+
+
 def check_rendered(d, info, img):
     P, R = [], []
     did = d["id"]
@@ -319,26 +341,53 @@ def check_rendered(d, info, img):
         R.append(f"{did}：画面的 {round(grey * 100)}% 是黑、白、灰，几乎没有颜色（点睛色那一点撑不起一张图）。除非原文讲的就是黑白、褪色或空，"
                  "看看颜色从哪里来：一张本身有颜色的素材，一块用原文那个世界里的颜色做的表面或色块，或把一张黑白的照片印成一种颜色（`tint`）")
     forms = info.get("forms") or []
-    if forms and not real_count(d):                                   # no real picture carries it: is anything big enough to read?
-        m = forms[0]
-        if not (m["bleeds"] or max(m["span"]) >= 0.4):
-            R.append(f"{did}：没有真实素材，第一个形也只占画面宽 {m['span'][0]}、高 {m['span'][1]}。缩成手机上一小块时，看看还认不认得出东西")
-    share = lambda name: sum(s for f, s in zip(d["fields"], info.get("field_share") or []) if f.get("surface") == name)
+    F = d["fields"]
+    sub = d.get("subject") if isinstance(d.get("subject"), dict) else {}
+    try:                                                              # the subject: big enough to read, or running off an edge
+        bs = [info["field_box"][i] for i in sub.get("fields") or []] + [forms[k]["box"] for k in sub.get("forms") or []]
+    except (IndexError, TypeError, KeyError):
+        bs = None
+    if not bs or not all(bs):
+        P.append(f"{did}：subject 里写的块或形，有的在画面里看不见（被后面的块整个盖住，或在画面外）。主体写看得见的那几块、那几个形，都从 0 数")
+    else:
+        x0, y0, x1, y1 = min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)
+        if not (x0 <= 0.002 or y0 <= 0.002 or x1 >= 0.998 or y1 >= 0.998 or max(x1 - x0, y1 - y0) >= SUBJECT_MIN):
+            P.append(f"{did}：主体只占画面宽的 {round((x1 - x0) * 100)}%、高的 {round((y1 - y0) * 100)}%，四边都没碰到。"
+                     f"主体要占到画面宽或高的 {round(SUBJECT_MIN * 100)}% 以上，或者出血（伸出至少一条边）：把它放大，或让它伸出画面")
+    share = lambda name: sum(s for f, s in zip(F, info.get("field_share") or []) if f.get("surface") == name)
     if share("paper") > BLANK_MAX:
-        R.append(f"{did}：空着的纸占了画面的 {round(share('paper') * 100)}%。大片留白容易像没做完；除非原文讲的就是空，"
-                 "看看这里能不能交给一样真实素材，或让已有的那块更大")
+        P.append(f"{did}：空着的纸占了画面的 {round(share('paper') * 100)}%（最多 {round(BLANK_MAX * 100)}%）。大片留白像没做完："
+                 "这里交给一样真实素材或一块有颜色的表面，或让已有的那块更大")
     if share("grid") > GRID_MAX:
-        R.append(f"{did}：方格纸占了画面的 {round(share('grid') * 100)}%。方格纸是最顺手的一种底，用多了每张图都像同一套；"
-                 "看看这一块换成真实素材或别的质地是不是更贴原文")
+        P.append(f"{did}：方格纸占了画面的 {round(share('grid') * 100)}%（最多 {round(GRID_MAX * 100)}%）。方格纸用多了每张图都像同一套："
+                 "这一块换成真实素材或别的质地，或者缩小")
     lines = sum(max(0.0, min(1, b[2]) - max(0, b[0])) * max(0.0, min(1, b[3]) - max(0, b[1]))
                 for b in (f.get("box", [0, 0, 1, 1]) for f in d.get("forms") or [] if f.get("shape") == "grid"))
     if lines > GRID_MAX:
-        R.append(f"{did}：网格线这一层盖了画面的 {round(min(lines, 1) * 100)}%。张张都铺网格，图就成了同一套；看看这张图是不是真的要它，或者只盖一块")
+        P.append(f"{did}：网格线这一层盖了画面的 {round(min(lines, 1) * 100)}%（最多 {round(GRID_MAX * 100)}%）。张张都铺网格，图就成了同一套："
+                 "去掉它，或者只盖一块")
     for fm, cov in zip(d.get("forms") or [], forms):                 # grid lines on an empty sheet of paper read as grid paper again
-        on = [i + 1 for i in cov.get("fields") or [] if fm.get("shape") == "grid" and d["fields"][i].get("surface") == "paper"]
+        on = [i + 1 for i in cov.get("fields") or [] if fm.get("shape") == "grid" and F[i].get("surface") == "paper"]
         if on:
             R.append(f"{did}：网格线压在一张空着的纸上（第 {'、'.join(map(str, on))} 块），合起来就是一块方格纸。"
                      "网格线是压在别的东西上面的一层：让它下面是一样有自己内容的东西（一张真实素材、一种有质地的表面），或者这一块换掉")
+    pal = {**C.PALETTE, **(d.get("palette") or {})}                   # a real picture on a sheet that imitates a real material
+    sim = {i: texture_of(f, pal) for i, f in enumerate(F) if f.get("surface") in MATERIALS}
+    sim = {i: t for i, t in sim.items() if t > SIM_MAX}
+    on_sim = []
+    for j, f in enumerate(F):
+        low = {int(i): v for i, v in ((info.get("lies_on") or [{}] * len(F))[j] or {}).items() if int(i) in sim}
+        if f.get("surface") == "photo" and sum(low.values()) > SIM_SHARE:
+            on_sim.append((f"第 {j} 块", low))
+    for k, cov in enumerate(forms):
+        low = {int(i): v for i, v in (cov.get("on") or {}).items() if int(i) in sim and int(i) in (cov.get("real_on") or [])}
+        if sum(low.values()) > SIM_SHARE:
+            on_sim.append((f"第 {k} 个形里露出来的那张", low))
+    for what, low in on_sim:
+        under = "、".join(f"第 {i} 块（{F[i].get('surface')}）" for i in low)
+        P.append(f"{did}：{what}是真实素材，落在{under}上，而这块底画得像一种真实的材质（看得出织纹、颗粒或石纹）。"
+                 "真实素材下面只能是平的颜色：把这块底换成 {\"surface\": \"card\", \"color\": …, \"flat\": true}，"
+                 "或者把真实素材挪开、换成平涂的形（块都从 0 数）")
     box = lambda f: [max(0.0, f.get("box", [0, 0, 1, 1])[0]), max(0.0, f.get("box", [0, 0, 1, 1])[1]), min(1.0, f.get("box", [0, 0, 1, 1])[2]), min(1.0, f.get("box", [0, 0, 1, 1])[3])]
     area = lambda b: max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
     on_photo = []                                                     # a real picture pasted on a real picture

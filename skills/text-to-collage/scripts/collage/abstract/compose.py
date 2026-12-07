@@ -312,13 +312,8 @@ def apply_state(img, pl, st, vis, W, H, u, pal, seed, root=None):
     if style in ("solid", "outline", "dashed", "dotted"):
         a = st.get("alpha", 1.0)
         tex = 0.94 + 0.12 * S.value_noise(H, W, 5 * u, seed + 1)          # ink is never perfectly even
-        if style == "solid" and wants_fill and a >= 0.95:                 # a filled shape is a piece of cut card lying on the sheet
-            d = max(1.0, 4 * u)
-            cast = np.clip(S._blur(_shift(m, d, d), 7 * u) * 0.34 + S._blur(m, max(0.8, 1.6 * u)) * 0.30, 0, 1) * (1 - m) * vis
-            img = img * (1 - v3(cast))                                    # its shadow, and the tight dark line where it touches
-            e = max(1.0, 1.6 * u)
-            rim = np.clip(m - _shift(m, e, e), 0, 1) * 0.07 - np.clip(m - _shift(m, -e, -e), 0, 1) * 0.06   # lit edge, shaded edge
-            tex = tex + S.relief(S.fbm(H, W, max(2.0, 2.6 * u), seed + 2, 2, gain=0.7), 0.016) + rim \
+        if style == "solid" and wants_fill and a >= 0.95:                 # a filled shape is card too: it has a tooth, like the sheets
+            tex = tex + S.relief(S.fbm(H, W, max(2.0, 2.6 * u), seed + 2, 2, gain=0.7), 0.016) \
                 + (S.fbm(H, W, 220 * u, seed + 5, 2) - 0.5) * 0.05
         return img * (1 - v3(m * a)) + np.clip(col * v3(tex), 0, 1) * v3(m * a)
     if style == "ghost":
@@ -351,13 +346,9 @@ def apply_state(img, pl, st, vis, W, H, u, pal, seed, root=None):
         out = img * (1 - v3(m) * st.get("tone", 0.16))
         out = out * (1 - v3(np.maximum(lo, lo2)) * 0.6)
         return np.clip(out + v3(np.maximum(hi, hi2)) * 0.32, 0, 1)
-    if style == "cut":                                   # a hole through the sheet: another surface shows in it
+    if style == "cut":                                   # an opening: another surface shows in it (covering only, no depth)
         spec = _resolve(st.get("shows") or {"surface": "card", "color": "ink"}, pal)
         under = S.make(spec, H, W, u, seed + 9, root)
-        dpx = st.get("depth", 14) * u
-        shade = np.clip(S._blur(1 - m, dpx) - (1 - m), 0, 1) * m * 1.6          # the sheet's edge shades the hole
-        shade = np.maximum(shade, np.clip(m - _shift(m, dpx * 0.8, dpx * 0.8), 0, 1) * 0.6)
-        under = under * (1 - v3(np.clip(shade, 0, 1)) * 0.55)
         return img * (1 - v3(m)) + under * v3(m)
     raise ValueError(f"不认识的状态 {style!r}，可用：solid outline dashed dotted ghost hatch glow broken emboss cut none")
 
@@ -369,10 +360,9 @@ def _edge(canvas, sheet, mask, field, u, seed):
     e = {"type": e} if isinstance(e, str) else dict(e)
     t = e.pop("type", "clean")
     px = lambda k, d: int(round(e.get(k, d) * u))
-    if t == "torn":
+    if t == "torn":                                      # the torn edge shows its paper core and fibres; it casts no shadow
         return seams.torn(canvas, sheet, mask, amp=max(6, px("amp", 34)), core=(max(2, px("core_min", 5)), max(4, px("core_max", 22))),
-                          shadow=max(2, px("shadow", 14)), fibres=int(e.get("fibres", 900) * u), seed=seed,
-                          contact=max(1, px("contact", 3)))
+                          shadow=0, fibres=int(e.get("fibres", 900) * u), seed=seed, contact=0)
     if t == "reeded":
         return seams.reeded(canvas, sheet, mask, band=max(20, px("band", 260)), pitch=max(6, px("pitch", 46)),
                             vertical=e.get("vertical", True))
@@ -380,10 +370,7 @@ def _edge(canvas, sheet, mask, field, u, seed):
         return seams.halftone(canvas, sheet, mask, band=max(30, px("band", 420)), cell=max(6, px("cell", 34)), angle=e.get("angle", 45))
     if t == "warp":
         return seams.warp(canvas, sheet, mask, band=max(20, px("band", 300)), amp=max(4, px("amp", 90)), scale=max(10, px("scale", 180)), seed=seed)
-    if t == "flush":
-        return seams.clean(canvas, sheet, mask)
-    return seams.clean(canvas, sheet, mask, shadow=max(2, px("shadow", 16)), strength=e.get("strength", 0.4),
-                       contact=max(1, px("contact", 3)), contact_strength=0.45)
+    return seams.clean(canvas, sheet, mask)              # "clean" and "flush": a cut edge. Sheets cover each other; they have no height
 
 
 def _glass(img, vis, g, u):
@@ -399,6 +386,14 @@ def _glass(img, vis, g, u):
     out = out + S.smooth(0.1, 0.0, np.abs(ph + 0.18))[..., None] * 0.07          # a thin highlight down each rib
     out = out - S.smooth(0.4, 0.5, np.abs(ph))[..., None] * 0.14
     return img * (1 - vis[..., None]) + np.clip(out, 0, 1) * vis[..., None]
+
+
+def _bbox(m, W, H):
+    """where a mask is, as [x0, y0, x1, y1] in fractions of the picture; None when it is nowhere."""
+    ys, xs = np.nonzero(m > 0.5)
+    if not len(xs):
+        return None
+    return [round(float(xs.min() / W), 3), round(float(ys.min() / H), 3), round(float((xs.max() + 1) / W), 3), round(float((ys.max() + 1) / H), 3)]
 
 
 def render(design, size=(2400, 2400), root=None, info=None):
@@ -440,6 +435,18 @@ def render(design, size=(2400, 2400), root=None, info=None):
         vis.append(v)
     if info is not None:                                 # how much of the picture each sheet takes; real = found materials
         info["field_share"] = [round(float(v.mean()), 3) for v in vis]
+        info["field_box"] = [_bbox(v, W, H) for v in vis]
+        on = []                                          # for each sheet: how much of it lies on each earlier sheet (the one showing there)
+        for j, r in enumerate(regions):
+            row, top = {}, np.zeros_like(r)
+            for i in range(j - 1, -1, -1):
+                part = regions[i] * (1 - top)
+                top = np.maximum(top, regions[i])
+                s_ = float((part * r).sum() / (r.sum() + 1e-6))
+                if s_ > 0.005:
+                    row[i] = round(s_, 3)
+            on.append(row)
+        info["lies_on"] = on
         info["real_share"] = round(float(sum(v.mean() for v, f in zip(vis, fields) if f.get("surface") == "photo")), 3)
     img = _f(canvas)
     cover = []
@@ -454,7 +461,7 @@ def render(design, size=(2400, 2400), root=None, info=None):
                     raise ValueError(f"trail 的 {end} 写一块的序号（从 0 数），或 {{\"box\": [x0, y0, x1, y1], \"rotate\": 角度}}")
         pl = polylines(form, W, H)
         states = form.get("states")
-        row = []
+        row, real = [], []                               # real: the sheets where this form opens onto a real picture
         for i in range(len(fields)):
             st = (states[i] if isinstance(states, list) and i < len(states) else None) or form.get("state") or {"style": "solid"}
             if isinstance(states, dict):
@@ -462,9 +469,13 @@ def render(design, size=(2400, 2400), root=None, info=None):
             if vis[i].max() > 0:
                 img = apply_state(img, pl, st, vis[i], W, H, u, pal, seed + 11 * k + i, root)
             row.append(st.get("style", "solid"))
+            if st.get("style") == "cut" and (st.get("shows") or {}).get("surface") == "photo":
+                real.append(i)
         m = np.maximum(fill_mask(pl, W, H), stroke_mask(pl, W, H, 12 * u))
         ys, xs = np.nonzero(m > 0.5)
         cover.append({"fields": [i for i in range(len(fields)) if (m * vis[i]).sum() > 0.002 * m.sum() + 1 and row[i] != "none"],
+                      "on": {i: round(float((m * vis[i]).sum() / (m.sum() + 1e-6)), 3) for i in range(len(fields)) if row[i] != "none"},
+                      "box": _bbox(m, W, H), "real_on": real,
                       "span": [round(float(np.ptp(xs) / W), 2), round(float(np.ptp(ys) / H), 2)] if len(xs) else [0, 0],
                       "bleeds": bool(len(xs) and (xs.min() <= 2 or ys.min() <= 2 or xs.max() >= W - 3 or ys.max() >= H - 3))})
     for i, f in enumerate(fields):
