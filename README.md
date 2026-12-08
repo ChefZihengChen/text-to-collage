@@ -48,7 +48,7 @@ The nine pictures below were all made with it.
 
 ## Install
 
-You need Python 3.10 or later and a coding agent. I built and tested it in Claude Code.
+You need Python 3.10 or later and a coding agent. I built it in Claude Code and tested it in Claude Code and Codex.
 
 It is a standard Agent Skill, so it installs into any agent that reads them, including Claude Code, Codex, Cursor and Gemini CLI. Run this in your project folder:
 
