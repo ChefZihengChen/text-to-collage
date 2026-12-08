@@ -62,6 +62,15 @@ Then ask your agent:
 
 The first time, the skill checks for three Python libraries (Pillow, numpy and certifi). If one is missing, the agent asks before installing it. The finished pictures land in `text-to-collage/<name>/out/` inside your project.
 
+The skill goes online to find materials in open museum collections. Some agents keep commands offline by default, and Codex is one of them. In Codex, add these two lines to `~/.codex/config.toml`, then set the permission mode below the message box to Custom (config.toml):
+
+```toml
+[sandbox_workspace_write]
+network_access = true
+```
+
+If it cannot get online, the skill stops and tells you. Once it can, carry on from where it stopped.
+
 The instructions the program hands to the agent, and the reference docs, are written in Chinese. Agents read them and reply in your language.
 
 ### From a clone

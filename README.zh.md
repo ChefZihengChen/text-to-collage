@@ -62,6 +62,15 @@ npx skills add ChefZihengChen/text-to-collage
 
 第一次用的时候，skill 会检查三个 Python 库（Pillow、numpy、certifi），缺了的话 Agent 会先问你再装。做好的图在你项目里的 `text-to-collage/<名字>/out/`。
 
+skill 要上网，去博物馆的开放图库找素材。有的 Agent 默认不让命令联网，Codex 就是这样。用 Codex 的话，在 `~/.codex/config.toml` 里加这两行，再把输入框下面的权限模式选成 Custom (config.toml)：
+
+```toml
+[sandbox_workspace_write]
+network_access = true
+```
+
+没联上的时候 skill 会停下来告诉你，联上了接着做就行。
+
 ### 用 clone 的方式
 
 ```bash
