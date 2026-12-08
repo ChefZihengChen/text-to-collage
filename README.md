@@ -24,6 +24,10 @@ Once it's installed, ask your agent in plain words:
 
 The agent reads the text, chooses a composition, and looks for material in open collections. It makes one picture, checks it, and fixes what is wrong. Within 8 minutes you get a 2400×2400 master, five platform sizes, and a list of sources.
 
+<img src="docs/gallery/demo.gif" alt="One real run: the text, the relation the agent read and the compositions it listed, the material it found, the first picture and the fix, the master and its sizes" width="830">
+
+This is one real run, on the "Why I built it" section of this README. It took 3.4 minutes.
+
 ## What it makes
 
 The nine pictures below were all made with it.

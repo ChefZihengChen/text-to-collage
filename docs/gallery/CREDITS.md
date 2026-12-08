@@ -69,3 +69,15 @@ Every picture here was made by this tool. The real materials inside them are pub
 - -Factory Interior- MET DP208950.jpg, Creator:Louis Lafon. CC0 (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:-Factory_Interior-_MET_DP208950.jpg
 - Oil slick in Norra Grundsund harbor.jpg, W.carter. CC0 (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Oil_slick_in_Norra_Grundsund_harbor.jpg
 - Rust, Karin Beate Nosterud.jpg, Karin Beate Nøsterud. CC BY 2.5 dk (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Rust,_Karin_Beate_Nosterud.jpg
+
+## demo.gif
+
+The finished picture:
+
+- Pebbles Chesil Beach Portland.jpg, Kmtextor. CC BY 4.0 (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Pebbles_Chesil_Beach_Portland.jpg
+- Henri Fantin-Latour, Still life (primroses, pears and pomegranates), Google Art Project. Public domain (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Henri_Fantin-Latour_-_Still_life_(primroses,_pears_and_pomegranates)_-_Google_Art_Project.jpg
+- Marbled-paper-1869.jpg, Thomas Richards, Government Printmaster. Public domain (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Marbled-paper-1869.jpg
+
+Also shown small on the search sheet in the third frame (the other ten pictures on that sheet are CC0):
+
+- Pebbles and flowers (20629505875).jpg, Jeremy Segrott from Cardiff, Wales, UK. CC BY 2.0 (Wikimedia Commons). https://commons.wikimedia.org/wiki/File:Pebbles_and_flowers_(20629505875).jpg
