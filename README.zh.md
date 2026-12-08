@@ -48,9 +48,9 @@ Agent 会先读文字、选一种构图，再去开放馆藏里找素材。做�
 
 ## 安装
 
-需要 Python 3.10 以上，还有一个会写代码的 Agent。我是在 Claude Code 里做的，在 Claude Code 和 Codex 里都测过。
+需要 Python 3.10 以上，还有一个会写代码的 Agent。我是在 Claude Code 里做的，在 Claude Code、Codex 和 Antigravity 里都测过。
 
-它是一个标准的 Agent Skill，读这种格式的 Agent 都能装，包括 Claude Code、Codex、Cursor 和 Gemini CLI。在你自己的项目文件夹里运行：
+它是一个标准的 Agent Skill，读这种格式的 Agent 都能装，包括 Claude Code、Codex 和 Cursor。在你自己的项目文件夹里运行（这条命令要 Node.js 22.20 以上，没有就用下面 clone 的方式）：
 
 ```bash
 npx skills add ChefZihengChen/text-to-collage

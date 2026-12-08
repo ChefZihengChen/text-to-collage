@@ -48,9 +48,9 @@ The nine pictures below were all made with it.
 
 ## Install
 
-You need Python 3.10 or later and a coding agent. I built it in Claude Code and tested it in Claude Code and Codex.
+You need Python 3.10 or later and a coding agent. I built it in Claude Code and tested it in Claude Code, Codex and Antigravity.
 
-It is a standard Agent Skill, so it installs into any agent that reads them, including Claude Code, Codex, Cursor and Gemini CLI. Run this in your project folder:
+It is a standard Agent Skill, so it installs into any agent that reads them, including Claude Code, Codex and Cursor. Run this in your project folder (the command needs Node.js 22.20 or later; without it, use the clone below):
 
 ```bash
 npx skills add ChefZihengChen/text-to-collage
