@@ -60,6 +60,12 @@ It is a standard Agent Skill, so it installs into any agent that reads them, inc
 npx skills add ChefZihengChen/text-to-collage
 ```
 
+In Claude Code you can also install it as a plugin. Type this in a session:
+
+```
+/plugin install text-to-collage --marketplace ChefZihengChen/text-to-collage
+```
+
 Then ask your agent:
 
 > Make a cover for this text: (paste your text)

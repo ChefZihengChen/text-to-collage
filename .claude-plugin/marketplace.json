@@ -1,0 +1,21 @@
+{
+  "name": "text-to-collage",
+  "description": "text-to-collage: an agent skill that turns a piece of writing into an abstract collage cover.",
+  "owner": {
+    "name": "ChefZihengChen",
+    "url": "https://github.com/ChefZihengChen"
+  },
+  "plugins": [
+    {
+      "name": "text-to-collage",
+      "source": "./",
+      "description": "Turn a piece of writing into an abstract collage cover, made from museum and open-collection originals. No image model or API key.",
+      "author": { "name": "ChefZihengChen" },
+      "homepage": "https://github.com/ChefZihengChen/text-to-collage",
+      "repository": "https://github.com/ChefZihengChen/text-to-collage",
+      "license": "MIT",
+      "category": "design",
+      "keywords": ["collage", "cover-image", "design", "museum", "open-access", "social-media"]
+    }
+  ]
+}

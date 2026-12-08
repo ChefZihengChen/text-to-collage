@@ -60,6 +60,12 @@ Agent 会先读文字、选一种构图，再去开放馆藏里找素材。做�
 npx skills add ChefZihengChen/text-to-collage
 ```
 
+用 Claude Code 的话，也可以装成插件。在对话里输入：
+
+```
+/plugin install text-to-collage --marketplace ChefZihengChen/text-to-collage
+```
+
 然后跟你的 Agent 说：
 
 > 给下面这段文字做一张封面：（贴上你的文字）
