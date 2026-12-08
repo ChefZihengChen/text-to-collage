@@ -1,0 +1,5 @@
+# Cursor leaves out what .gitignore lists, and image files by default.
+# The agent has to read and write the covers it makes here, and look at pictures.
+!text-to-collage/
+!*.jpg
+!*.png
