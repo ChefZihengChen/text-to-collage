@@ -1151,6 +1151,43 @@ def _deactivate(run):
         ACTIVE.unlink()
 
 
+PROBES = ("https://collectionapi.metmuseum.org/public/collection/v1/departments", "https://api.artic.edu/api/v1/artworks?limit=1",
+          "https://commons.wikimedia.org/w/api.php?action=query&meta=siteinfo&format=json")
+
+
+def online(timeout=5):
+    """can this command reach the open collections? Asked once at the start, so that a sandbox that keeps commands
+    offline is found in the first seconds and not after the first ticket. Any answer counts, also an HTTP error:
+    only a failed connection means offline. Returns (yes, the error if not)."""
+    import urllib.error, urllib.request
+    from . import sources
+
+    def one(url):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=sources.UA), timeout=timeout, context=sources._CTX) as r:
+                r.read(64)
+            return None
+        except urllib.error.HTTPError:
+            return None
+        except Exception as ex:
+            return f"{type(ex).__name__}: {ex}"[:110]
+    with ThreadPoolExecutor(len(PROBES)) as ex:
+        errs = list(ex.map(one, PROBES))
+    return (True, "") if not all(errs) else (False, errs[0])
+
+
+def offline_note(lang, err, next_cmd):
+    if lang == "en":
+        return (f"[This command is offline] It could not reach the open collections ({err}). The next step searches them, so it needs network access.\n"
+                f"- If your environment lets you ask for network access for a command (a sandbox that needs approval to go online), ask for it when you run {next_cmd}, and for every later next.\n"
+                "- If you cannot ask, tell the user now, before doing anything else: commands in this environment are offline and the cover needs real materials from the web. "
+                "In Codex: add `[sandbox_workspace_write]` with `network_access = true` to ~/.codex/config.toml and set the permission mode to Custom (config.toml).\n")
+    return (f"【这条命令没有联网】连不上素材库（{err}）。下一步要去素材库搜素材，需要联网。\n"
+            f"- 你的运行环境如果可以为一条命令申请联网（沙箱里的命令要批准才能上网），运行 {next_cmd} 时就申请，之后每一次 next 也要。\n"
+            "- 申请不了，现在就告诉用户，不要等做完这一步：这个环境里的命令上不了网，做封面要从网上找真实素材。"
+            "Codex 的做法：在 ~/.codex/config.toml 里加 `[sandbox_workspace_write]` 和 `network_access = true`，再把权限模式选成 Custom (config.toml)。\n")
+
+
 def cmd_start(argv):
     text = None
     if "--text" in argv:
@@ -1177,6 +1214,10 @@ def cmd_start(argv):
     run.state["pointed"] = point_at(run.state["seed"])
     lib = skeletons()
     run.log("start", pointed=run.state["pointed"])
+    ok, err = online()
+    if not ok:
+        run.log("offline", error=err)
+        print(offline_note(run.state["lang"], err, f"{cmd_line()} next {name}"))
     run.save()
     _activate(run)
     shown = text if len(text) <= 6000 else text[:6000] + f"\n\n……（全文 {len(text)} 字，在 {run.rel(run.dir / 'text.md')}，读完再做）"
@@ -1237,6 +1278,9 @@ def cmd_demo(argv):
         bad += bool(p)
         print(f"{f.stem}: {im.size[0]}×{im.size[1]} " + ("通过" if not p else "没过：" + "；".join(p)))
     print(f"{len(ex)} 张示例画在 {shown(out)}/，用时 {round(time.time() - t0, 1)} 秒。" + ("安装没问题。" if ex and not bad else ""))
+    ok, err = online()
+    print("联网：能连上素材库，可以做封面了。" if ok else
+          "联网：这条命令连不上素材库。示例不用联网，但做封面要从网上找真实素材。\n" + offline_note("zh", err, f"{cmd_line()} next <名字>"))
     return 1 if bad or not ex else 0
 
 

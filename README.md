@@ -69,7 +69,7 @@ The skill goes online to find materials in open museum collections. Some agents 
 network_access = true
 ```
 
-If it cannot get online, the skill stops and tells you. Once it can, carry on from where it stopped.
+The skill tests the connection in its first second and tells you straight away if it is offline. Once it can get online, carry on from where it stopped.
 
 The instructions the program hands to the agent, and the reference docs, are written in Chinese. Agents read them and reply in your language.
 
