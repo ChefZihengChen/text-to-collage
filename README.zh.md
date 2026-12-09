@@ -8,7 +8,7 @@
 
 [English](README.md) · 中文
 
-[它做出来的图](#它做出来的图) · [安装](#安装) · [和别的做法比](#和别的做法比) · [为什么做这个](#为什么做这个) · [什么时候别用它](#什么时候别用它)
+[它做出来的图](#它做出来的图) · [在线样品页](https://chefzihengchen.github.io/text-to-collage/ai-qc-factory/) · [安装](#安装) · [和别的做法比](#和别的做法比) · [为什么做这个](#为什么做这个) · [什么时候别用它](#什么时候别用它)
 
 </div>
 
@@ -26,7 +26,7 @@ Agent 会先读文字、选一种构图，再去开放馆藏里找素材。做�
 
 <img src="docs/gallery/demo.gif" alt="一次真实运行：原文、Agent 读出的关系和列出的构图、找到的素材、第一版和改后、主图和各个尺寸" width="830">
 
-上面是一次真实运行，原文是英文 README 里「Why I built it」那一节，用了 3.4 分钟。
+上面是一次真实运行，原文是英文 README 里「Why I built it」那一节，用了 3.4 分钟。可以点开看完整的成品报告页（含 2400×2400 主图、五个平台尺寸和素材出处）：[中文样品 1](https://chefzihengchen.github.io/text-to-collage/ai-qc-factory/) · [中文样品 2](https://chefzihengchen.github.io/text-to-collage/ai-label/) · [英文样品](https://chefzihengchen.github.io/text-to-collage/)。
 
 ## 它做出来的图
 

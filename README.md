@@ -8,7 +8,7 @@ It works from originals in museum and open image collections, has 13 composition
 
 English · [中文](README.zh.md)
 
-[What it makes](#what-it-makes) · [Install](#install) · [How it compares](#how-it-compares) · [Why I built it](#why-i-built-it) · [When not to use it](#when-not-to-use-it)
+[What it makes](#what-it-makes) · [Sample output](https://chefzihengchen.github.io/text-to-collage/) · [Install](#install) · [How it compares](#how-it-compares) · [Why I built it](#why-i-built-it) · [When not to use it](#when-not-to-use-it)
 
 </div>
 
@@ -26,7 +26,7 @@ The agent reads the text, chooses a composition, and looks for material in open 
 
 <img src="docs/gallery/demo.gif" alt="One real run: the text, the relation the agent read and the compositions it listed, the material it found, the first picture and the fix, the master and its sizes" width="830">
 
-This is one real run, on the "Why I built it" section of this README. It took 3.4 minutes.
+This is one real run, on the "Why I built it" section of this README. It took 3.4 minutes. [Open the full report page](https://chefzihengchen.github.io/text-to-collage/) (with the 2400×2400 master, five platform sizes, source credits, and three more sample runs).
 
 ## What it makes
 
