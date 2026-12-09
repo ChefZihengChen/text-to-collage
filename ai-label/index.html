@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>ai-label</title>
+<style>body{font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;margin:0;background:#f4f2ed;color:#1b1b1a}
+main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}h1{font-size:22px;margin:0 0 20px}h2{font-size:16px;margin:34px 0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+.text{white-space:pre-wrap;background:#fff;padding:20px 22px;border-radius:6px;max-height:720px;overflow:auto;font-size:15px}
+img{max-width:100%;display:block;border-radius:4px}table{border-collapse:collapse}td{padding:4px 18px 4px 0;vertical-align:top}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-items:end}figure{margin:0}figcaption{font-size:13px;color:#666;margin-top:6px}
+.sk{display:flex;gap:18px;align-items:flex-start;margin-top:12px}.sk figure{width:440px;flex:none}
+.ok{color:#1c6b3a}.no{color:#a8321e}@media(max-width:800px){.two{grid-template-columns:1fr}}
+.sample-bar{background:#eae6dd;border-bottom:1px solid #d8d3c8;font-size:13.5px;line-height:1.4}
+.sample-bar-inner{max-width:1240px;margin:0 auto;padding:10px 28px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.sample-nav{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.sample-label{color:#5c5a55;margin-right:4px}
+.sample-nav a{color:#2b2a27;text-decoration:none;padding:3px 9px;border-radius:4px;border:1px solid transparent}
+.sample-nav a:hover{background:#dfdace}
+.sample-nav a.active{background:#1b1b1a;color:#f4f2ed}
+.sample-repo{color:#1b1b1a;text-decoration:none;font-weight:600;white-space:nowrap}
+.sample-repo:hover{text-decoration:underline}
+</style><div class="sample-bar"><div class="sample-bar-inner"><div class="sample-nav"><span class="sample-label"><b>text-to-collage</b> · Sample output · 成品报告样品:</span><a href="../">Engineering Taste (EN)</a><a href="../chip-country/">Chip & Strategy (EN)</a><a href="../ai-qc-factory/">AI 视觉质检 (中文)</a><a href="../ai-label/" class="active">AI 内容标识 (中文)</a></div><a class="sample-repo" href="https://github.com/ChefZihengChen/text-to-collage">GitHub 仓库 →</a></div></div><main>
+<h1>ai-label</h1>
+<div class="two"><div><h2 style="margin-top:0">文字</h2><div class="text">平台开始要求给 AI 生成的图片和视频打上标识，评论区吵成两派。
+
+一派说：早该这样，现在刷到一张图，第一反应已经不是“好看”，而是“这是真的吗”。
+
+另一派说：标识只能管住守规矩的人，真想造假的，截个图、裁个边，标就没了。
+
+我倒觉得两派说的都对，也都没说到点子上。标识解决不了所有造假，它解决的是另一件事：让“默认可信”重新有个起点。以前我们默认照片是真的，现在这个默认已经塌了。规则能做的，是在废墟上先插一根桩子。
+
+剩下的，还得靠平台的溯源能力，和我们每个人多看一眼的习惯。</div></div>
+<div><h2 style="margin-top:0">拼贴</h2><img src="master.png"></div></div>
+<h2>这张图画的是什么</h2>
+<table><tr><td>对准原文的</td><td>「默认照片是真的」已经塌了，标识规则是在这片废墟上先插下的一根桩子：不是重建，是重新有个起点。</td></tr><tr><td>这一点里的关系</td><td>一大片塌掉的东西（曾经默认可信的图像）和一根很小但立得住的桩子：周围全是倒下的，只有这一点是竖着、定下来的，后面的事从这里开始量起。</td></tr>
+<tr><td>构图原型</td><td>k04b 一块满幅的，上面压一串小形：A 是满幅的废墟或一堆散落的老照片；C 是同一个小形（小方标签/小圆钉）压在废墟里几样东西上，代表打上的标识，用点睛色；D 是空地上一根桩子的形。能说出「给现成的东西打上记号」，但「标得太少、大片没人管」也会自然读出来，这正好贴原文说标识管不住所有造假。不贴切的是：桩子和标签变成两样东西，主次要靠大小拉开。（候选是 k06、k04b、k01b，程序按权重抽中 k04b）</td></tr>
+<tr><td>布局图上的各个区域，这张图里是什么</td><td><b>A</b>　Daguerre 画的教堂废墟，满幅：以前默认可信的东西，现在是一片废墟<br><b>B</b>　右边一条平涂的钴蓝窄带，压住画的右边：规则这一侧干净、平的、人为的颜色，也给画面一块看得见的颜色<br><b>C</b>　三个小方框（细线的标签），只压在废墟里三处东西上：尖窗、左边一段拱、一截残柱。打上的标识只有零星几个，大片没人标过，正是「标识管不住所有造假」<br><b>D</b>　一根芥末黄的竖桩，插在前景空着的地面上、从底边伸出画面：规则在废墟上先插下的那一根桩子<br><b>网格线</b>　不用：废墟本身的质地够了，加网格会像底稿</td></tr>
+<tr><td>布局哪里跟着素材挪了</td><td>裁切对准画面偏右（focus 0.55），让那扇透光的尖窗落在右上三分处；C 的三个框跟着画里的尖窗、左侧拱、地面残柱的位置放，最大的一个给尖窗；D 放在窗下前景最暗、最空的那片地面，竖着从底边伸出，和窗的竖向尖拱呼应；B 压在右边缘，不碰尖窗。</td></tr>
+<tr><td>看完素材后的判断</td><td>s1#3 是 Louis Daguerre 1824 年画的 Holyrood 教堂废墟：发明银版照片、让人开始「默认照片是真的」的那个人，亲手画过一片废墟。它本身就是原文那片「塌掉的默认」，有暗调、有一扇透光的尖窗、有颜色（蓝灰的天、琥珀色的光），所以让它满幅当 A，占绝大部分。其余用画出来的东西：一条平涂的钴蓝卡纸压住右边，几个小方框标签落在废墟里几处，一根芥末黄的桩子插在空着的地面上。测量桩、界石的实物图都是白底棚拍，压在油画上会对不上，没用。</td></tr>
+<tr><td>这张图的素材</td><td>真实素材和程序画的表面混用：真实素材 1 块，占画面约 90%，其余由程序画出</td></tr>
+<tr><td>画法</td><td>Daguerre 画的教堂废墟铺满画面，右边压一条钴蓝卡纸，废墟里只有三处被细细的方框标出来，一根芥末黄的桩子竖着插进前景空地、从底边伸出，桩顶一点朱红是点睛色。</td></tr>
+<tr><td>退后看</td><td>第 1 次看：一片月光下的哥特教堂废墟，几处断墙、拱和山墙上被细细的白框标了出来，前景空地上竖着一根黄色的桩子，顶上一点红；右边一条钴蓝的边。（主图对得上原文：塌掉的废墟（默认可信塌了），零星几个标识只盖住几处，一根桩子先插进地里。毛病在竖图：桩子是按短边定的长度，3:4 里底端离开了画面下边，像悬在半空，不再是「插进地里」。改成用两端写死在画面比例上的 band，底端在所有尺寸里都伸出画面，点睛色稳稳落在桩顶；桩子略加粗，手机缩略图里更认得出。）；第 2 次看：月光下的哥特教堂废墟，断墙、拱、山墙上零星几个白色细框；前景空地上一根黄色桩子从底边插上来，桩顶一点红；右边一条钴蓝的边。（可以交：废墟是塌掉的「默认可信」，几个标识框只盖住零星几处（管不住全部），一根桩子竖着插进地里，是新的起点。三种尺寸里桩子都从底边伸出、点睛色落在桩顶，框都压在画里具体的墙和拱上；平涂的黄桩、蓝边和老油画的对比是故意的，合得来。）；改了 1 次</td></tr></table>
+<div class="sk"><figure><img src="skeleton.jpg"><figcaption>这个原型的布局图：左边各层叠在一起，右边每层单独，从底下往上编号；灰色只为分清区域</figcaption></figure><figure><img src="first.jpg"><figcaption>改之前的第一版</figcaption></figure></div>
+<h2>量得出来的检查</h2>
+<table><tr><td>用时</td><td class="ok">3.2 分钟（上限 8 分钟）</td></tr>
+<tr><td>主图像素</td><td class="ok">2400×2400</td></tr>
+<tr><td>大面积模糊</td><td class="ok">0.5% 的画面有形状没细节（上限 6%）</td></tr>
+<tr><td>各尺寸</td><td class="ok">每个尺寸单独画，不是从主图裁的，没有东西被切掉</td></tr>
+<tr><td>画两次是同一张</td><td class="ok">是</td></tr></table>
+<h2>各平台尺寸</h2><div class="sizes"><figure><img src="sizes/link_1.91x1.jpg" loading="lazy"><figcaption>链接卡片 1.91:1 · 2400×1257</figcaption></figure><figure><img src="sizes/x_16x9.jpg" loading="lazy"><figcaption>X 16:9 · 2400×1350</figcaption></figure><figure><img src="sizes/portrait_4x5.jpg" loading="lazy"><figcaption>竖图 4:5 · 1920×2400</figcaption></figure><figure><img src="sizes/xhs_3x4.jpg" loading="lazy"><figcaption>小红书 3:4 · 1800×2400</figcaption></figure><figure><img src="sizes/wechat_2.35x1.jpg" loading="lazy"><figcaption>公众号头图 2.35:1 · 2400×1021</figcaption></figure></div>
+<h2>素材出处</h2><ul><li>第 0 块：The Ruins of Holyrood Chapel (Louis Daguerre), 1824 (Google Art Project).jpg，Louis Daguerre，Public domain (Wikimedia Commons)，<a href='https://commons.wikimedia.org/wiki/File:The_Ruins_of_Holyrood_Chapel_(Louis_Daguerre),_1824_(Google_Art_Project).jpg'>原页面</a></li></ul></main>

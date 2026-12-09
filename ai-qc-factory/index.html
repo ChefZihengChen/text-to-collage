@@ -1,0 +1,102 @@
+<!doctype html><meta charset="utf-8"><title>ai-qc-factory</title>
+<style>body{font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;margin:0;background:#f4f2ed;color:#1b1b1a}
+main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}h1{font-size:22px;margin:0 0 20px}h2{font-size:16px;margin:34px 0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+.text{white-space:pre-wrap;background:#fff;padding:20px 22px;border-radius:6px;max-height:720px;overflow:auto;font-size:15px}
+img{max-width:100%;display:block;border-radius:4px}table{border-collapse:collapse}td{padding:4px 18px 4px 0;vertical-align:top}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-items:end}figure{margin:0}figcaption{font-size:13px;color:#666;margin-top:6px}
+.sk{display:flex;gap:18px;align-items:flex-start;margin-top:12px}.sk figure{width:440px;flex:none}
+.ok{color:#1c6b3a}.no{color:#a8321e}@media(max-width:800px){.two{grid-template-columns:1fr}}
+.sample-bar{background:#eae6dd;border-bottom:1px solid #d8d3c8;font-size:13.5px;line-height:1.4}
+.sample-bar-inner{max-width:1240px;margin:0 auto;padding:10px 28px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.sample-nav{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.sample-label{color:#5c5a55;margin-right:4px}
+.sample-nav a{color:#2b2a27;text-decoration:none;padding:3px 9px;border-radius:4px;border:1px solid transparent}
+.sample-nav a:hover{background:#dfdace}
+.sample-nav a.active{background:#1b1b1a;color:#f4f2ed}
+.sample-repo{color:#1b1b1a;text-decoration:none;font-weight:600;white-space:nowrap}
+.sample-repo:hover{text-decoration:underline}
+</style><div class="sample-bar"><div class="sample-bar-inner"><div class="sample-nav"><span class="sample-label"><b>text-to-collage</b> · Sample output · 成品报告样品:</span><a href="../">Engineering Taste (EN)</a><a href="../chip-country/">Chip & Strategy (EN)</a><a href="../ai-qc-factory/" class="active">AI 视觉质检 (中文)</a><a href="../ai-label/">AI 内容标识 (中文)</a></div><a class="sample-repo" href="https://github.com/ChefZihengChen/text-to-collage">GitHub 仓库 →</a></div></div><main>
+<h1>ai-qc-factory</h1>
+<div class="two"><div><h2 style="margin-top:0">文字</h2><div class="text"># 一条线跑通之后：AI 视觉质检为什么推不开一座厂
+
+华东一家做汽车零部件的工厂，去年在一条冲压线的末端装了四台工业相机。三个月后，试点报告写得漂亮：划痕、毛刺、压伤，模型认得比质检员还准，管理层当场决定，明年铺到全厂。可是到了第二个车间，同一套方案忽然像换了一个人。模型没有变，摄像头没有变，变的是它所处的那座工厂。本文想讨论的就是这个落差：AI 视觉质检的难处，很少出在算法，而是出在算法之外那些没人写进试点计划的东西。
+
+## 一、试点天然会成功
+
+先说一个容易被忽略的事实：试点之所以成功，恰恰因为它被设计成了容易成功的样子。
+
+试点线通常是全厂最规整的一条：产品单一，节拍稳定，光线可控，旁边还有一位愿意配合的班组长。项目组可以在这条线上停机调灯、反复取样，甚至把传送带的速度临时降下来。在这样的条件里，模型的表现几乎是一份“实验室成绩单”。
+
+问题在于，成绩单测出来的是模型的上限，而工厂要的是整座厂的下限。一条线上的成功，证明的是技术可行，并不证明方法可复制。把前者当成后者，是推广阶段所有麻烦的起点。
+
+还有一层心理上的原因。试点是一个带着聚光灯的项目，大家都想看到它成功，遇到异常样本，很自然地会被归为“个别情况”。到了全厂铺开，没有人再替它擦亮镜头，那些被忽略的个别情况，会同时在几十个工位上冒出来。
+
+## 二、老师傅的眼睛，和摄像头看不见的东西
+
+走进任何一个质检岗位，都能看到类似的场景：老师傅拿起一个工件，对着车间顶灯偏一偏角度，眼睛眯一下，说一声“这个不行”。你问他为什么，他多半答不全。
+
+这就是标注环节真正的难处。给模型喂的是图片和“合格 / 不合格”的标签，可老师傅的判断里藏着许多图片之外的信息：同一道划痕，出现在配合面上要报废，出现在外观背面就能放行；同一块色差，换了客户就是另一个标准。摄像头记录的是光的反射，老师傅调用的却是几十年里积累的“这个零件将来会去哪里”。
+
+于是常见的做法出了偏差：找几个年轻员工，突击标注两万张图。标出来的是“看得见的缺陷”，漏掉的恰恰是“看得见但可以不管的”和“看起来没事但必须拦住的”。模型学到的是一把粗糙的尺子，上线之后误报多得让产线工人直接关掉了报警灯。
+
+更微妙的是，老师傅本人未必乐意把经验交出来。经验是他在车间里的分量，教会了机器，自己还剩什么？这不是心胸问题，而是一个真实的利益问题，不处理，标注质量就无从谈起。比较务实的路径，是让老师傅的角色从“判断者”变成“裁判”：模型先给出初判，他只对分歧的样本做裁定，裁定本身再回流成新的标注。他的经验没有被取代，只是换了一种被保存的方式。
+
+这里还有一个时间维度：标准会变。客户改了图纸，来料换了供应商，去年的“合格”到今年可能就是“边缘”。一次性标注出来的数据集，天然会过期。所以标注不该是项目前期的一次性工作，而应当是一条常设的、有人值守的流水线，否则模型越用越旧，旧到某一天，老师傅又得重新站回工位。
+
+## 三、一条线，和一座厂
+
+第二个落差来自现场。试点线上，相机的位置、光源的角度、工件的朝向，都是人工一点点磨出来的。推到全厂，面对的是几十种工件、五六种材质、新旧不一的设备，以及一个很朴素的现实：有的车间屋顶漏光，有的地面有油雾，有的工位根本没有预留相机的空间。
+
+每一处差异都意味着一次现场改造：加遮光罩，改夹具，调整节拍，甚至要为拍照专门留出半秒钟的静止时间。这些改动单看都不大，累积起来却构成了一项独立的工程，它的工期、预算和风险，与“训练一个模型”几乎无关。
+
+有经验的团队会换一种思路：不追求一套方案通吃，而是把“拍照环境”标准化成一个可以复制的小模块，包括固定的光源、统一的机位、统一的数据接口。标准化的不是模型，是看见的条件。条件一致，模型才有资格迁移；条件不一致，每个车间都得从头训练，所谓“推广”只是把试点重做了十遍。
+
+这件事还有一个常被低估的好处：当拍照模块成了标准件，运维也就有了抓手。哪台相机镜头脏了，哪盏光源衰减了，系统可以自己报告，而不是等到误报率悄悄爬升，才有人想起去车间看一眼。
+
+## 四、谁为漏检负责
+
+技术之外，最硬的一块石头是组织分工。
+
+在传统流程里，质量归质检部门，设备归设备部门，数据归信息部门，生产归车间。AI 质检恰好横跨这四家：相机算设备，图像算数据，判定标准算质量，节拍调整算生产。每一家都能说出一个不接手的理由。
+
+最典型的僵局出现在漏检之后。人工质检出了错，责任清楚：谁在岗，谁签字。模型漏了一批，谁来担？质检部门说判定逻辑是算法给的，信息部门说标准是质量部门定的，车间说相机一直是设备部门在维护。没有人能说得清，于是所有人都倾向于保守：要么让模型的阈值调得极严，换来大量误报，由人再复检一遍；要么干脆让它只做“辅助提示”，最后一道关仍然压在人身上。
+
+这样的结果是，系统上线了，人力一个没少，反而多了一套要维护的设备。要打破它，必须在上线之前就回答一个问题：模型判定的结论，由谁签字认账？把这个角色设立出来，哪怕只是一个兼职岗位，推广才有落点。
+
+分工的另一端，是一线工人的位置。质检员看着屏幕上跳出来的红框，心里想的往往不是“它帮了我”，而是“它是不是在盯着我”。如果系统的判定只用来考核人，工人自然会想办法绕开它；如果判定结果能让他少弯一次腰、少盯一个小时的传送带，他才会成为这套系统最认真的使用者。
+
+## 五、准确率，和账本
+
+最后一个落差，发生在会议室里。
+
+试点汇报的核心指标永远是准确率：百分之九十几的缺陷被识别。这个数字没有错，但它不是工厂老板看的数字。老板的账本上，有这样几行：相机、光源、工控机的投入；现场改造的工时；标注和复核占用的人力；每年的模型维护；以及，收益那一栏里的漏检索赔、返工、报废和人工成本节约。
+
+把两种语言放在一起，会发现很多反直觉的地方。比如，一个准确率提高两个点的模型，如果要求每个工位多加一套光源，账面上可能反而不划算；而一个准确率稍低、但误报少、复检轻的方案，往往节省的人工更多。再比如，不同产品的缺陷代价天差地别：一个外观件的轻微瑕疵，损失是几块钱的返工；一个安全件的内部裂纹，损失可能是一整批召回。同样的百分之一漏检率，对前者是噪声，对后者是风险。
+
+所以更好的算账方式，不是给全厂算一个平均回报，而是按产品、按工位拆开：哪里的缺陷最贵，哪里的人工最紧，哪里的现场最容易改，就先从哪里推。推广顺序由账本决定，而不是由技术的先进程度决定。
+
+## 结语：把“推广”当作另一个项目
+
+回头看，这四个卡点其实指向同一个判断：试点和推广不是同一件事的小和大，而是两个性质不同的项目。试点验证的是“模型能不能看懂”，推广要解决的是“一座厂愿不愿意、能不能、划不划算地用它”。前一个主要是算法问题，后一个主要是经验、现场、组织和算账的问题。
+
+未来几年，视觉模型会越来越便宜、越来越通用，这一点几乎没有悬念。真正拉开差距的，会是谁先把老师傅的判断沉淀成可复用的标准，谁先把拍照环境做成可复制的模块，谁先把责任说清楚，谁先学会按产品算账。那时再回头看，工厂里最稀缺的资源，仍然是那只会挑毛病的眼睛，只不过它终于有了一个能一直睁着的搭档。</div></div>
+<div><h2 style="margin-top:0">拼贴</h2><img src="master.png"></div></div>
+<h2>这张图画的是什么</h2>
+<table><tr><td>对准原文的</td><td>在一条光线受控、节拍稳定的试点线上跑出漂亮成绩单的同一套视觉质检，一推进整座工厂就失灵：卡住它的不是算法，而是镜头外没写进试点计划的老师傅经验、漏光油雾的现场、四部门分工和老板的账本。</td></tr><tr><td>这一点里的关系</td><td>同一只镜头和同一套判定尺子没有变，变的是它落进去的地方：在被精心呵护的一小块受控环境里严丝合缝，放进庞杂多变的真实车间、人手经验与成本账本里却处处碰壁。</td></tr>
+<tr><td>构图原型</td><td>k03 四格，一样东西跨过十字：A、B、C、D 拼成偏心四格：其中一格是压着细网格线、干净规整的受控试点区，另外三格分别是光影杂乱的真实车间现场、带着人手经验痕迹的器物表面、严苛算账的纸面质地；E 是一个代表同一只工业镜头/检测视野的大圆环跨在十字上，在试点格里清晰完整，跨进另外三格就变成虚线、断线或淡影，点睛色落在十字交点。摆不出的：四格体量相近，一条试点线相对于整座大厂的「以小见大」悬殊感不如一大两小强烈。（候选是 k03、k06、k09，程序按权重抽中 k03）</td></tr>
+<tr><td>布局图上的各个区域，这张图里是什么</td><td><b>A</b>　左上偏心小格（0.38×0.40）：暖白实色卡纸压细密深色坐标网格线，代表产品单一、节拍稳定、光线受控的那一条试点线。<br><b>B</b>　右上格：s5 的 9 号工坊油画，炉火与门窗天光交错，工匠在砧前对着光端详金属工件，对应老师傅的眼睛与没法简单标成标签的经验。<br><b>C</b>　左下格：s6 的 6 号青灰锈蚀金属板表面，带着冲压接缝、划痕与氧化铁锈，对应多品种多材质工件上的划痕、毛刺与表面差异。<br><b>D</b>　右下最大的一格（0.62×0.60）：s1 的 8 号高窗漏光、设备拥挤的老铸造厂房（印成深铁蓝单色），对应屋顶漏光、地面油雾、四部门职责交错的整座车间。<br><b>E</b>　压在十字交点（0.38, 0.40）上的同一个工业镜头检测圆环（半径 0.25）：落在试点格 A 里是厚重完整的深色实线环（E1），跨进工坊油画 B 变成浅色虚线（E2），落进锈蚀钢板 C 碎裂错位（E3），进到庞大厂房 D 退成细疏的点线（E4）——镜头没变，一离开受控格就失准。</td></tr>
+<tr><td>布局哪里跟着素材挪了</td><td>十字交点偏心放在 [0.38, 0.40]，让左上试点格 A 只占画面的 15.2%，右下整座车间 D 占最大块；B（s5#9）对准工匠与炉火之间 [0.42, 0.52]，让左侧炉火暖光紧贴 x=0.38 竖分界；C（s6#6）里的横竖冲压钢板接缝与十字正交呼应；D（s1#8）高窗漏光的亮部留在右上方，与十字中心和镜头圆环形成明暗反差。警示橙红点睛色直接钉在十字交点 [0.38, 0.40]。</td></tr>
+<tr><td>看完素材后的判断</td><td>看完八张候选表后，用三张真实素材拼配一块画出来的实验室卡纸与网格层：右上 B 用 s5 的 9 号铁匠工坊油画（炉火暖光与工匠举锤端详工件的姿态，自带丰富的琥珀与赭石色彩），左下 C 用 s6 的 6 号带锈迹的青灰冲压钢板细部（真实金属接缝与腐蚀肌理），右下最大的 D 用 s1 的 8 号老铸造车间照片印成深钢蓝单色（漏光的厂房高窗与密布的设备管线）；左上最小的 A 用干净的暖白实色卡纸压细密坐标网格，正好与三块粗砺真实的车间世界形成『一份受控的实验室成绩单 vs 整座复杂工厂』的质地对照。</td></tr>
+<tr><td>这张图的素材</td><td>以真实素材为主：真实素材 3 块，占画面约 85%，其余由程序画出</td></tr>
+<tr><td>画法</td><td>偏心四格里左上是一小块压着坐标网格的暖白试点卡纸，其余三格是暖光工坊油画、青灰锈蚀冲压钢板和排满几十个机床工位的深铁蓝车间产线；同一个镜头圆环跨在十字上，只在左上格里完整严密，跨进三处真实车间就依次变成虚线、断碎和点线，一粒警示红点钉在十字交点。</td></tr>
+<tr><td>退后看</td><td>第 1 次看：偏心十字分成四格：左上是压着坐标细格的浅暖卡纸，右上是炉火与工匠举锤的暖色油画，左下是青绿带铁锈的冲压钢板，右下是工业厂房；一个跨过十字的圆环在左上格里是厚实的深色实线，进到另外三格依次变成浅色虚线、毛刺断线和细点线，十字交点钉着一粒橙红圆点。（需要改一处：右下第 4 格（s1 #8 铸造博物馆）右侧有一大片空白白墙和博物馆折叠椅，既是展陈陈设而非真实产线，又把穿过这一格的浅色点线圆弧（E4）吞没在白墙里看不清了。把右下格换成 s2 #2 真实机械车间整排工位与机床的老照片（对准左上 [0.30, 0.35] 避开右下角编号并填满整排机床），印成深铁蓝，并把 E4 点线加粗到 20，让圆环在整座产线里的失准过程从头到尾清晰可读。）；第 2 次看：偏心十字分成四格：左上是一小块压着深色细网格的暖白卡纸，右上是炉火映照下工匠在砧前端详锻件的暖调油画，左下是带十字接缝与铁锈的青绿冲压钢板，右下是灯带向纵深延伸、排满几十个工位与机床的深灰蓝车间；同一个圆环跨在十字交点上，在左上格里是厚重完整的深色实线，跨进另外三格依次变成虚线、毛刺断线与点线，一粒橙红圆点钉在十字中心。（可以交。右下换成真实机械车间产线后，顶棚灯带的透视正好从十字交点向车间深处辐射，几十个背身操作的工位把『一条受控试点线推向整座厂几十个工位』的体量落差立住了，浅色点线圆弧在深灰蓝车间里也全程清晰可读；画面无文字、无水印边框、无正脸，横幅与竖图里十字交点和圆环都稳稳锁在原位。）；改了 1 次</td></tr></table>
+<div class="sk"><figure><img src="skeleton.jpg"><figcaption>这个原型的布局图：左边各层叠在一起，右边每层单独，从底下往上编号；灰色只为分清区域</figcaption></figure><figure><img src="first.jpg"><figcaption>改之前的第一版</figcaption></figure></div>
+<h2>量得出来的检查</h2>
+<table><tr><td>用时</td><td class="ok">7.8 分钟（上限 8 分钟）</td></tr>
+<tr><td>主图像素</td><td class="ok">2400×2400</td></tr>
+<tr><td>大面积模糊</td><td class="ok">0.0% 的画面有形状没细节（上限 6%）</td></tr>
+<tr><td>各尺寸</td><td class="ok">每个尺寸单独画，不是从主图裁的，没有东西被切掉</td></tr>
+<tr><td>画两次是同一张</td><td class="ok">是</td></tr></table>
+<h2>各平台尺寸</h2><div class="sizes"><figure><img src="sizes/link_1.91x1.jpg" loading="lazy"><figcaption>链接卡片 1.91:1 · 2400×1257</figcaption></figure><figure><img src="sizes/x_16x9.jpg" loading="lazy"><figcaption>X 16:9 · 2400×1350</figcaption></figure><figure><img src="sizes/portrait_4x5.jpg" loading="lazy"><figcaption>竖图 4:5 · 1920×2400</figcaption></figure><figure><img src="sizes/xhs_3x4.jpg" loading="lazy"><figcaption>小红书 3:4 · 1800×2400</figcaption></figure><figure><img src="sizes/wechat_2.35x1.jpg" loading="lazy"><figcaption>公众号头图 2.35:1 · 2400×1021</figcaption></figure></div>
+<h2>素材出处</h2><ul><li>第 1 块：The Blacksmith&#x27;s Studio.jpg，Albert Brument (born in Malaunay, fl. 1883-1901)，Public domain (Wikimedia Commons)，<a href='https://commons.wikimedia.org/wiki/File:The_Blacksmith%27s_Studio.jpg'>原页面</a></li><li>第 2 块：Rusty metal grid diff 16k (Amal Kumar via Poly Haven).jpg，Amal Kumar，CC0 (Wikimedia Commons)，<a href='https://commons.wikimedia.org/wiki/File:Rusty_metal_grid_diff_16k_(Amal_Kumar_via_Poly_Haven).jpg'>原页面</a></li><li>第 3 块：Machine Shop Men GPN-2000-000364.jpg，NASA Headquarters - GReatest Images of NASA (NASA-HQ-GRIN)，Public domain (Wikimedia Commons)，<a href='https://commons.wikimedia.org/wiki/File:Machine_Shop_Men_GPN-2000-000364.jpg'>原页面</a></li></ul></main>
